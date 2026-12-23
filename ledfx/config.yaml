@@ -19,6 +19,11 @@ timeout: 30
 host_network: true
 ingress: true
 ingress_port: 0 # Home Assistant picks a free one, and tells home_assistant.py.
+# For phone apps and the like. People type a number under "Network" on the app's page;
+# without one, only Home Assistant reaches LedFx. home_assistant.py opens it: with
+# host_network Home Assistant only keeps the number.
+ports:
+  8888/tcp: null
 panel_icon: mdi:led-strip-variant
 panel_title: LedFx
 audio: true
@@ -31,11 +36,7 @@ backup_exclude:
   - "*ledfx.log*"
 options:
   lights_in_home_assistant: true
-  direct_access: false
-  port: 8888
   log_level: warning
 schema:
   lights_in_home_assistant: bool
-  direct_access: bool
-  port: port
   log_level: list(warning|info|debug)

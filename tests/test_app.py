@@ -180,17 +180,17 @@ def start_app(
     over_socket: bool = True,
     config: object = None,
     ledfx_is: str | None = None,
+    open_port: int | None = None,
     **options: object,
 ) -> None:
     given = {
         "lights_in_home_assistant": True,
-        "direct_access": False,
-        "port": 8888,
         "log_level": "info",
         **options,
     }
     docker("stop", "-t", "30", "app", check=False)  # as Home Assistant does
     docker("rm", "-f", "-v", "app", check=False)
+    put_file("supervisor", "/state/port", str(open_port or ""))
     volumes = ("-v", "app-data:/data", "-v", "app-config:/config")
     files = {"/data/options.json": given}
     if config is not None:
@@ -266,7 +266,8 @@ def test_only_home_assistant_reaches_ledfx(network: None) -> None:
     assert "[emerg]" not in logs("app")  # nginx has the rights that it needs
     # Nobody listens on another address of the same computer.
     assert request(SUPERVISOR, "GET", f"http://{NEIGHBOUR}:62001/api/info")[0] == 0
-    assert request(NEIGHBOUR, "GET", f"http://{APP}:8888/api/info")[0] == 0
+    for port in (8888, 28888):
+        assert request(NEIGHBOUR, "GET", f"http://{APP}:{port}/api/info")[0] == 0
 
 
 def test_a_page_of_another_site_changes_nothing(network: None) -> None:
@@ -286,8 +287,8 @@ def test_a_page_of_another_site_changes_nothing(network: None) -> None:
         assert (origin, seen[0]) == (origin, status)
 
 
-def test_direct_access_opens_the_port_with_the_check_of_the_name(network: None) -> None:
-    start_app(direct_access=True, port=8899)
+def test_an_open_port_has_the_check_of_the_name(network: None) -> None:
+    start_app(open_port=8899)
     url = f"http://{APP}:8899/api/info"
     assert request(NEIGHBOUR, "GET", url)[0] == 200
     assert request(NEIGHBOUR, "GET", url, host=ELSEWHERE)[0] == 403

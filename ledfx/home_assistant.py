@@ -22,6 +22,10 @@ MEMORY_FILE = Path("/data/set-up.json")
 
 NGINX_TEMPLATE = Path("/app/nginx.conf")
 NGINX_CONFIG = Path("/tmp/nginx.conf")
+
+# LedFx's port when nobody opened one. It is on Home Assistant's computer, so it is a
+# number that other programs don't use.
+INNER_PORT = 28888
 LOG_OPTIONS = {"warning": [], "info": ["-v"], "debug": ["-vv"]}
 
 START_LIMIT_S = 120
@@ -231,9 +235,9 @@ async def show_the_lights_in_home_assistant(
     _LOGGER.warning("LedFx has the new settings of Home Assistant's MQTT broker")
 
 
-async def set_up(supervisor: Supervisor, options: Json) -> None:
+async def set_up(supervisor: Supervisor, options: Json, port: int) -> None:
     async with aiohttp.ClientSession() as session:
-        ledfx = LedFx(session, options["port"])
+        ledfx = LedFx(session, port)
         await ledfx.wait_until_it_answers()
         memory = Memory.load()
         for step in (
@@ -254,6 +258,8 @@ async def run() -> int:
     options = json.loads(OPTIONS_FILE.read_text())
     supervisor = Supervisor()
     app = await supervisor.get("/addons/self/info")
+    open_port = app["network"]["8888/tcp"]  # None, or what somebody typed there
+    port = open_port or INNER_PORT
     # LedFx's image has a sound server of its own; here it is Home Assistant's.
     environment = {
         name: value
@@ -264,8 +270,8 @@ async def run() -> int:
     process = await asyncio.create_subprocess_exec(
         "ledfx",
         *("--config", str(SETTINGS_FOLDER)),
-        *("--host", "0.0.0.0" if options["direct_access"] else "127.0.0.1"),
-        *("--port", str(options["port"])),
+        *("--host", "0.0.0.0" if open_port else "127.0.0.1"),
+        *("--port", str(port)),
         "--no-tray",
         *LOG_OPTIONS[options["log_level"]],
         env=environment,
@@ -274,13 +280,13 @@ async def run() -> int:
         NGINX_TEMPLATE.read_text()
         .replace("APP_ADDRESS", app["ip_address"])
         .replace("INGRESS_PORT", str(app["ingress_port"]))
-        .replace("LEDFX_PORT", str(options["port"]))
+        .replace("LEDFX_PORT", str(port))
     )
     nginx = await asyncio.create_subprocess_exec("nginx", "-c", str(NGINX_CONFIG))
     loop = asyncio.get_running_loop()
     for number in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(number, process.send_signal, signal.SIGTERM)
-    setting_up = asyncio.create_task(set_up(supervisor, options))
+    setting_up = asyncio.create_task(set_up(supervisor, options, port))
     ledfx_ends = asyncio.create_task(process.wait())
     nginx_ends = asyncio.create_task(nginx.wait())
     await asyncio.wait((ledfx_ends, nginx_ends), return_when=asyncio.FIRST_COMPLETED)

@@ -33,12 +33,19 @@ app, turn it on and restart it again.
 ## Options
 
 - **Show lights and scenes in Home Assistant**: see above.
-- **Open LedFx to your home network**: only for a phone app, another integration or a
-  script that talks to LedFx directly. LedFx has no login: everybody in your network can
-  then use it, at `http://<address of Home Assistant>:8888`. The page in the sidebar
-  doesn't need it.
-- **Port**: for when something else on this computer uses 8888.
 - **What the log tells**: "debug" only to look for a fault.
+
+## A phone app, or a script
+
+The page in the sidebar needs no open port, at home or away. A phone app, another
+integration or a script that talks to LedFx directly does:
+
+1. On this app's **Configuration** tab, go to **Network** and turn on **Show disabled
+   ports**.
+2. Type `8888`, save, and restart the app.
+
+LedFx is then at `http://<address of Home Assistant>:8888`. It has no login: **everybody
+in your network can use it.** To close it again, empty the field.
 
 ## Settings and backups
 
@@ -60,8 +67,8 @@ The file can have passwords in it.
 
 Then:
 
-1. **Stop the old app**, and turn off its **Start on boot**. Two LedFx at once use the
-   same port and send to the same lights.
+1. **Stop the old app**, and turn off its **Start on boot**. Two LedFx at once send
+   to the same lights.
 2. Install this app and start it.
 3. On LedFx's page, open **Settings** and import the file. Or stop this app, put the
    file into its folder as `config.json`, and start it.
@@ -74,13 +81,14 @@ Then:
 Pictures that you uploaded to the old LedFx aren't in the export. They are in the
 `assets` folder beside its `config.json`: copy that too.
 
-Phone apps and integrations that used the old app's port 8888 need **Open LedFx to your
-home network**.
+Phone apps and integrations that used the old app's port 8888 need it here too: see
+**A phone app, or a script** above.
 
 ## When something is wrong
 
 - **The app doesn't start:** look at its **Log** tab. "Failed to create HTTP server at
-  port 8888" means that another program, often another LedFx, has that port.
+  port 8888" means that another program, often another LedFx, has that port: stop it, or
+  type another number under **Network**.
 - **No lights are found:** they have to be in the same network as Home Assistant.
 - **The effects don't move with the music:** look at what LedFx hears on its **Audio**
   page.

@@ -2,6 +2,7 @@
 
 It answers over the socket that apps get, and over TCP to those with the token.
 /state/mqtt.json holds what the service "mqtt" has; without it there is none.
+/state/port holds the port that somebody opened on the app's page; empty is none.
 """
 
 import asyncio
@@ -17,6 +18,7 @@ INGRESS_PORT = 62001
 TOKEN = "token-of-the-test"
 SOCKET = Path("/run/supervisor/api/supervisor.sock")
 MQTT = Path("/state/mqtt.json")
+PORT = Path("/state/port")
 
 
 @web.middleware
@@ -30,7 +32,12 @@ async def only_with_the_token(request: web.Request, handler) -> web.StreamRespon
 
 
 async def info(_request: web.Request) -> web.Response:
-    data = {"ip_address": APP, "ingress_port": INGRESS_PORT}
+    opened = PORT.read_text()
+    data = {
+        "ip_address": APP,
+        "ingress_port": INGRESS_PORT,
+        "network": {"8888/tcp": int(opened) if opened else None},
+    }
     return web.json_response({"result": "ok", "data": data})
 
 
