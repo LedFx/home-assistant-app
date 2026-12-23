@@ -29,6 +29,8 @@ panel_title: LedFx
 audio: true
 services:
   - mqtt:want
+# home_assistant.py asks the Supervisor over its socket: no token for the app.
+supervisor_api_tcp: false
 map:
   - type: app_config
     read_only: false
