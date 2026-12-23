@@ -1,0 +1,117 @@
+# Brings a new LedFx to Home Assistant. Four times a day it looks whether LedFx has a
+# release that the app doesn't have; "Run workflow" does it at once, or publishes a
+# change to the app alone (3.0.0.1). Home Assistant offers an update as soon as
+# config.yaml on main has the new version, so that is written last: after the tests,
+# and once the image can be downloaded.
+name: Release
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of the app, such as 3.0.0.1. Empty takes LedFx's newest
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+env:
+  IMAGE: ghcr.io/ledfx/home-assistant-app
+
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    outputs:
+      app: ${{ steps.look.outputs.app }}
+      ledfx: ${{ steps.look.outputs.ledfx }}
+      release: ${{ steps.look.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANTED: ${{ inputs.version }}
+        run: |
+          tag=$(gh release view --repo LedFx/LedFx --json tagName --jq .tagName)
+          ledfx=${tag#v}
+          app=${WANTED:-$ledfx}
+          if [ -z "$WANTED" ] && grep -qx "ARG LEDFX_VERSION=$ledfx" ledfx/Dockerfile; then
+            release=false
+          else
+            release=true
+            if docker manifest inspect "$IMAGE:$app" > /dev/null 2>&1; then
+              echo "::error::$IMAGE:$app exists. A published version never changes."
+              exit 1
+            fi
+          fi
+          printf '%s\n' "app=$app" "ledfx=$ledfx" "release=$release" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: look
+    if: needs.look.outputs.release == 'true'
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write # pushes the image
+    env:
+      APP: ${{ needs.look.outputs.app }}
+      LEDFX: ${{ needs.look.outputs.ledfx }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: python3 .github/set_version.py "$APP" "$LEDFX"
+      - run: >-
+          docker build --provenance=false -t "$IMAGE:$APP-$ARCH"
+          --build-arg BUILD_VERSION="$APP" --build-arg BUILD_ARCH="$ARCH" ledfx
+      - run: APP_IMAGE="$IMAGE:$APP-$ARCH" pipx run pytest tests
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - run: docker push "$IMAGE:$APP-$ARCH"
+
+  publish:
+    needs: [look, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # writes the new version to main
+      packages: write # joins the images of both architectures
+    env:
+      APP: ${{ needs.look.outputs.app }}
+      LEDFX: ${{ needs.look.outputs.ledfx }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - run: >-
+          docker buildx imagetools create -t "$IMAGE:$APP"
+          "$IMAGE:$APP-amd64" "$IMAGE:$APP-aarch64"
+      - name: Offer the update
+        run: |
+          python3 .github/set_version.py "$APP" "$LEDFX"
+          if git diff --quiet; then exit 0; fi # the first version is there already
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -am "LedFx $LEDFX in version $APP"
+          git push
