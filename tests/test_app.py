@@ -65,9 +65,10 @@ def eventually[T](look: Callable[[], T], seconds: float = 60) -> T:
 
 ASK = """
 import http.client, json, sys, urllib.parse
-source, method, url, host, body = sys.argv[1:]
+source, method, url, host, origin, body = sys.argv[1:]
 url = urllib.parse.urlsplit(url)
 headers = {"Content-Type": "application/json", "Host": host or url.netloc}
+if origin: headers["Origin"] = origin
 connection = http.client.HTTPConnection(url.netloc, timeout=20, source_address=(source, 0))
 try:
     connection.request(method, url.path + "?" + url.query, body or None, headers)
@@ -79,11 +80,17 @@ print(answer.status); print(answer.read().decode())
 
 
 def request(
-    source: str, method: str, url: str, *, host: str = "", body: object = None
+    source: str,
+    method: str,
+    url: str,
+    *,
+    host: str = "",
+    origin: str = "",
+    body: object = None,
 ) -> tuple[int, str]:
     """The status and the text of the answer, or 0 when nobody listens there."""
     text = "" if body is None else json.dumps(body)
-    ask = ("python", "-c", ASK, source, method, url, host, text)
+    ask = ("python", "-c", ASK, source, method, url, host, origin, text)
     status, _, answer = docker("exec", "supervisor", *ask).partition("\n")
     return int(status), answer
 
@@ -244,6 +251,23 @@ def test_only_home_assistant_reaches_ledfx(network: None) -> None:
     assert (status, '<div id="app">' in page) == (200, True)
     assert request(NEIGHBOUR, "GET", f"http://{APP}:62001/api/info")[0] == 403
     assert request(NEIGHBOUR, "GET", f"http://{APP}:8888/api/info")[0] == 0
+
+
+def test_a_page_of_another_site_changes_nothing(network: None) -> None:
+    start_app()
+    url = f"http://127.0.0.1:8123{FOLDER}/api/v2/config"
+    for origin, status in (
+        (f"https://{ELSEWHERE}", 200),
+        ("https://evil.example", 403),
+        (f"https://{ELSEWHERE}.evil.example", 403),
+        (f"https://evil.example/{ELSEWHERE}", 403),
+        ("null", 403),
+    ):
+        change = {"global_brightness": 0.5}
+        seen = request(
+            *("127.0.0.1", "PATCH", url), host=ELSEWHERE, origin=origin, body=change
+        )
+        assert (origin, seen[0]) == (origin, status)
 
 
 def test_direct_access_opens_the_port_with_the_check_of_the_name(network: None) -> None:
