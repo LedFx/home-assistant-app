@@ -23,3 +23,7 @@ real MQTT broker, on a Docker network without a way out. To build it on another 
 add `--build-arg LEDFX_IMAGE=…` and `--build-arg LEDFX_VERSION=…`.
 
 A new LedFx comes in by itself: see `.github/workflows/release.yml`.
+
+## Licence
+
+[GNU General Public License, version 3](LICENSE), as LedFx itself.
