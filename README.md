@@ -1,5 +1,9 @@
 # LedFx for Home Assistant
 
+> **Not ready to install yet: it waits for LedFx 3.0.0.** It hasn't run on a real Home
+> Assistant yet either. Testers are welcome in
+> [LedFx#2881](https://github.com/LedFx/LedFx/issues/2881).
+
 [LedFx](https://github.com/LedFx/LedFx) lets LED lights move with your music. This
 repository has the app (add-on) that runs it in Home Assistant.
 
