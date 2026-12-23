@@ -20,8 +20,8 @@ SETTINGS_FOLDER = Path("/config")
 OPTIONS_FILE = Path("/data/options.json")
 MEMORY_FILE = Path("/data/set-up.json")
 
-# The only address that Home Assistant shows an app's page from.
-SUPERVISOR_ADDRESS = "172.30.32.2"
+NGINX_TEMPLATE = Path("/app/nginx.conf")
+NGINX_CONFIG = Path("/tmp/nginx.conf")
 LOG_OPTIONS = {"warning": [], "info": ["-v"], "debug": ["-vv"]}
 
 START_LIMIT_S = 120
@@ -266,18 +266,32 @@ async def run() -> int:
         *("--config", str(SETTINGS_FOLDER)),
         *("--host", "0.0.0.0" if options["direct_access"] else "127.0.0.1"),
         *("--port", str(options["port"])),
-        *("--trusted-proxy", SUPERVISOR_ADDRESS, "--proxy-port", str(ingress_port)),
         "--no-tray",
         *LOG_OPTIONS[options["log_level"]],
         env=environment,
     )
+    NGINX_CONFIG.write_text(
+        NGINX_TEMPLATE.read_text()
+        .replace("INGRESS_PORT", str(ingress_port))
+        .replace("LEDFX_PORT", str(options["port"]))
+    )
+    nginx = await asyncio.create_subprocess_exec("nginx", "-c", str(NGINX_CONFIG))
     loop = asyncio.get_running_loop()
     for number in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(number, process.send_signal, signal.SIGTERM)
     setting_up = asyncio.create_task(set_up(supervisor, options))
-    exit_code = await process.wait()
+    ledfx_ends = asyncio.create_task(process.wait())
+    nginx_ends = asyncio.create_task(nginx.wait())
+    await asyncio.wait((ledfx_ends, nginx_ends), return_when=asyncio.FIRST_COMPLETED)
     setting_up.cancel()
-    return exit_code
+    if nginx_ends.done():
+        # Without it nobody sees LedFx's page: Home Assistant starts the app again.
+        process.terminate()
+        await ledfx_ends
+        return 1
+    nginx.terminate()
+    await nginx_ends
+    return ledfx_ends.result()
 
 
 def is_healthy() -> bool:

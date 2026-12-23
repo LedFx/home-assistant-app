@@ -21,6 +21,8 @@ profile ledfx flags=(attach_disconnected,mediate_deleted) {
   /usr/** rm,
   /lib{,64}/** rm,
   /etc/** r,
+  /var/log/nginx/** rw,
+  /var/lib/nginx/** rwk,
 
   # LedFx's settings, and what this app keeps for itself.
   /config/ r,

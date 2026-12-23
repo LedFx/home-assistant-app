@@ -1,5 +1,4 @@
-# LedFx's own image has all it needs already. Without a RUN here, one computer
-# can build the image for both architectures.
+# LedFx's own image, and nginx between Home Assistant and LedFx.
 ARG LEDFX_IMAGE=ghcr.io/ledfx/ledfx
 ARG LEDFX_VERSION=3.0.0
 FROM ${LEDFX_IMAGE}:${LEDFX_VERSION}
@@ -7,7 +6,10 @@ FROM ${LEDFX_IMAGE}:${LEDFX_VERSION}
 # The settings folder belongs to root in Home Assistant.
 USER root
 ENV HOME=/root
-COPY home_assistant.py /app/home_assistant.py
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends nginx-light \
+    && rm -rf /var/lib/apt/lists/*
+COPY home_assistant.py nginx.conf /app/
 
 ENV LEDFX_HTTP_ADDRESS_FILE=/tmp/ledfx-address
 HEALTHCHECK --interval=60s --timeout=10s --start-period=120s \
