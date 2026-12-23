@@ -1,0 +1,88 @@
+# LedFx
+
+## First steps
+
+1. Start the app and open **LedFx** in the sidebar.
+2. LedFx lists the lights that it finds in your network. Add yours.
+3. Play some music, and give a light an effect.
+
+## Sound
+
+**With Music Assistant**, you need no sound card. When the app starts for the first time
+and finds one Music Assistant, LedFx takes its sound from there. In Music Assistant,
+LedFx is a player with the name "LedFx": play to it, or group it with your speakers. If
+Music Assistant asks whether to trust the new player, say yes.
+
+If you have more than one, or installed Music Assistant later, add it yourself on LedFx's
+**Audio** page: LedFx finds it there.
+
+**With a sound card or a microphone** on the computer that runs Home Assistant, choose the
+input under **Audio** on this app's **Configuration** tab. Then choose **default** on
+LedFx's **Audio** page.
+
+## Lights and scenes in Home Assistant
+
+Install an MQTT broker, such as the **Mosquitto broker** app, and set up Home Assistant's
+**MQTT** integration. Restart LedFx. Its lights and scenes then appear in Home Assistant,
+and you type nothing.
+
+If you change or delete the connection on LedFx's page, this app leaves it as you made
+it. To get a new one, turn **Show lights and scenes in Home Assistant** off, restart the
+app, turn it on and restart it again.
+
+## Options
+
+- **Show lights and scenes in Home Assistant**: see above.
+- **Open LedFx to your home network**: only for a phone app, another integration or a
+  script that talks to LedFx directly. LedFx has no login: everybody in your network can
+  then use it, at `http://<address of Home Assistant>:8888`. The page in the sidebar
+  doesn't need it.
+- **Port**: for when something else on this computer uses 8888.
+- **What the log tells**: "debug" only to look for a fault.
+
+## Settings and backups
+
+LedFx keeps its settings in this app's own folder: `app_configs/…_ledfx`, which you see
+with the Samba or the Terminal app. Home Assistant's backups have it.
+
+**That folder holds passwords and keys**, such as those of the MQTT broker and of a Hue
+bridge. Don't share it, or a backup, with others.
+
+## Coming from another LedFx app
+
+First, in the old app, save your settings:
+
+- **Export.** Open the old LedFx, go to its settings and export the configuration.
+- **Or copy.** If the old app keeps `config.json` in a folder that you see with Samba
+  (`app_configs` or `addon_configs`), copy that file.
+
+The file can have passwords in it.
+
+Then:
+
+1. **Stop the old app**, and turn off its **Start on boot**. Two LedFx at once use the
+   same port and send to the same lights.
+2. Install this app and start it.
+3. On LedFx's page, open **Settings** and import the file. Or stop this app, put the
+   file into its folder as `config.json`, and start it.
+4. Look at your lights, and at the sound on the **Audio** page.
+5. The old settings can have a connection to Home Assistant of their own, and that one
+   stays. If it doesn't work, delete it on LedFx's **Settings** page, under
+   **Integrations**. Then turn **Show lights and scenes in Home Assistant** off and on again as above.
+6. Uninstall the old app when all is well.
+
+Pictures that you uploaded to the old LedFx aren't in the export. They are in the
+`assets` folder beside its `config.json`: copy that too.
+
+Phone apps and integrations that used the old app's port 8888 need **Open LedFx to your
+home network**.
+
+## When something is wrong
+
+- **The app doesn't start:** look at its **Log** tab. "Failed to create HTTP server at
+  port 8888" means that another program, often another LedFx, has that port.
+- **No lights are found:** they have to be in the same network as Home Assistant.
+- **The effects don't move with the music:** look at what LedFx hears on its **Audio**
+  page.
+
+Tell us about faults at [LedFx's issues](https://github.com/LedFx/LedFx/issues).
