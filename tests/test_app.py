@@ -171,7 +171,11 @@ def start_broker(password: str) -> None:
 
 
 def start_app(
-    *, over_socket: bool = True, config: object = None, **options: object
+    *,
+    over_socket: bool = True,
+    config: object = None,
+    ledfx_is: str | None = None,
+    **options: object,
 ) -> None:
     given = {
         "lights_in_home_assistant": True,
@@ -196,6 +200,9 @@ def start_app(
         way = ("-e", "SUPERVISOR_SOCKET=/run/supervisor/api/supervisor.sock")
     else:
         way = ("-e", "SUPERVISOR_TOKEN=token-of-the-test")
+    if ledfx_is:
+        script = f"{HERE}/{ledfx_is}:/app/.venv/bin/ledfx:ro"
+        way = (*way, "-v", script)
     sound = (
         *("-v", "sound-run:/run/audio:ro"),
         *("-v", f"{HERE}/sound/client.conf:/etc/pulse/client.conf:ro"),
@@ -238,7 +245,7 @@ def test_a_new_app_hears_music_assistant_and_shows_up_in_home_assistant(
 
     eventually(lambda: memory()["sound_done"])
     sound = ledfx("GET", "/audio/devices")
-    chosen = [i for i in sound["inputs"] if i["id"] == sound["chosen_id"]]
+    chosen = [i for i in sound["items"] if i["id"] == sound["chosen_id"]]
     assert [i["kind"] for i in chosen] == ["sendspin"]
     eventually(lambda: ledfx("GET", "/audio/devices")["state"] == "running")
     assert ledfx("GET", "/config?key=check_for_updates") == {"check_for_updates": False}
@@ -334,6 +341,31 @@ def test_it_chooses_no_sound_when_there_are_two_servers(network: None) -> None:
     assert ledfx("GET", "/sendspin-servers") == []
 
 
+def test_the_next_start_goes_on_after_an_answer_it_could_not_read(
+    network: None,
+) -> None:
+    start_app(ledfx_is="stand_in_ledfx.py")
+    eventually(lambda: "Not set up: KeyError" in logs("app"), 30)
+    assert "asked: POST /sendspin-servers" in logs("app")
+    assert (memory()["updates_done"], memory()["sound_done"]) == (True, False)
+
+    # Now a LedFx that it can read, with the server that the first start added.
+    server = {"server_url": f"ws://{MUSIC}:8927/sendspin", "client_name": "LedFx"}
+    start_app(config={"sendspin_servers": {"music-assistant": server}})
+    eventually(lambda: memory()["sound_done"])
+    sound = ledfx("GET", "/audio/devices")
+    chosen = [i["kind"] for i in sound["items"] if i["id"] == sound["chosen_id"]]
+    assert chosen == ["sendspin"]
+    assert len(ledfx("GET", "/sendspin-servers")) == 1
+
+
+def test_a_server_that_somebody_added_is_not_chosen_for_them(network: None) -> None:
+    server = {"server_url": f"ws://{MUSIC}:8927/sendspin", "client_name": "LedFx"}
+    start_app(config={"sendspin_servers": {"mine": server}})
+    eventually(lambda: memory()["sound_done"])
+    assert ledfx("GET", "/audio/devices")["chosen_id"] is None
+
+
 def test_it_hears_the_sound_card_of_home_assistant(network: None) -> None:
     """Its sound server runs in another container. Here it has a tone for a sound card."""
     server = (
@@ -347,7 +379,7 @@ def test_it_hears_the_sound_card_of_home_assistant(network: None) -> None:
         *("-v", "sound-run:/run/audio", "--entrypoint", "sh", STAND_INS, "-c", server),
     )
     start_app()
-    inputs = ledfx("GET", "/audio/devices")["inputs"]
+    inputs = ledfx("GET", "/audio/devices")["items"]
     [default] = [i for i in inputs if i["kind"] == "system" and i["name"] == "default"]
     ledfx("PATCH", "/config", {"audio": {"audio_device_id": default["id"]}})
     strip = {"type": "dummy", "config": {"name": "Strip", "pixel_count": 30}}

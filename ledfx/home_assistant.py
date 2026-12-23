@@ -36,12 +36,25 @@ class Refused(Exception):
     """Home Assistant's Supervisor or LedFx said no."""
 
 
+NOT_THIS_TIME = (
+    Refused,
+    aiohttp.ClientError,
+    TimeoutError,
+    # An answer that isn't as expected, as from another version of LedFx.
+    AttributeError,
+    LookupError,
+    TypeError,
+    ValueError,
+)
+
+
 @dataclass
 class Memory:
     """What this app did in LedFx, so that it does nothing twice: what somebody
     changes or removes in LedFx stays that way."""
 
     updates_done: bool = False
+    sound_added: bool = False  # the server is in LedFx, but maybe not chosen yet
     sound_done: bool = False
     mqtt_done: bool = False
     mqtt_id: str | None = None  # the integration that this app added
@@ -137,13 +150,23 @@ async def listen_to_music_assistant(ledfx: LedFx, memory: Memory) -> None:
             await asyncio.sleep(BETWEEN_SEARCHES_S)
         found = await ledfx.find_sendspin_servers()
         sound = await ledfx.ask("GET", "/audio/devices")
-        if sound["chosen_id"] or await ledfx.ask("GET", "/sendspin-servers"):
+        if sound["chosen_id"]:
             break
+        if await ledfx.ask("GET", "/sendspin-servers"):
+            if memory.sound_added:  # An earlier start got no further.
+                await _choose_the_server(ledfx)
+            break
+        if memory.sound_added:
+            break  # Somebody removed it.
         if len(found) > 1:
             _LOGGER.warning("Several Sendspin servers: choose one on LedFx's page")
             return
         if found:
-            await _choose(ledfx, found[0])
+            server = {k: found[0][k] for k in ("name", "server_url")}
+            await ledfx.ask("POST", "/sendspin-servers", server)
+            memory.sound_added = True
+            memory.save()
+            await _choose_the_server(ledfx)
             _LOGGER.warning("LedFx listens to %s", found[0]["name"])
             break
     else:
@@ -152,11 +175,9 @@ async def listen_to_music_assistant(ledfx: LedFx, memory: Memory) -> None:
     memory.save()
 
 
-async def _choose(ledfx: LedFx, server: Json) -> None:
-    new = {"name": server["name"], "server_url": server["server_url"]}
-    await ledfx.ask("POST", "/sendspin-servers", new)
+async def _choose_the_server(ledfx: LedFx) -> None:
     sound = await ledfx.ask("GET", "/audio/devices")
-    [server_id] = [i["id"] for i in sound["inputs"] if i["kind"] == "sendspin"]
+    [server_id] = [i["id"] for i in sound["items"] if i["kind"] == "sendspin"]
     await ledfx.ask("PATCH", "/config", {"audio": {"audio_device_id": server_id}})
 
 
@@ -224,9 +245,9 @@ async def set_up(supervisor: Supervisor, options: Json) -> None:
         ):
             try:
                 await step
-            except (Refused, aiohttp.ClientError, TimeoutError) as error:
+            except NOT_THIS_TIME as error:
                 # LedFx works without it, and the next start tries again.
-                _LOGGER.warning("Not set up: %s", error)
+                _LOGGER.warning("Not set up: %r", error)
 
 
 async def run() -> int:
