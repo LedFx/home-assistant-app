@@ -7,6 +7,17 @@ permissions:
   contents: read
 
 jobs:
+  # Whether config.yaml and the translations are what Home Assistant reads.
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: frenck/action-app-linter@479f4f053b96ed00a83ce2c7d8f858e22475aa98 # v2.21.3
+        with:
+          path: ./ledfx
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
