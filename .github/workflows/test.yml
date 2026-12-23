@@ -14,6 +14,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - run: pipx run pytest tests/test_look.py
       - run: docker build -t ledfx-app:test ledfx
       - run: pipx run pytest tests
         env:

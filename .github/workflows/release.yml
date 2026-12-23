@@ -1,8 +1,8 @@
 # Brings a new LedFx to Home Assistant. Four times a day it looks whether LedFx has a
-# release that the app doesn't have; "Run workflow" does it at once, or publishes a
-# change to the app alone (3.0.0.1). Home Assistant offers an update as soon as
-# config.yaml on main has the new version, so that is written last: after the tests,
-# and once the image can be downloaded.
+# newer release than the app; "Run workflow" does it at once. With a version it
+# publishes the app as it is: its first version (3.0.0), or a change to it (3.0.0.1).
+# Home Assistant offers an update as soon as config.yaml on main has the new version, so
+# that is written last: after the tests, and once the image can be downloaded.
 name: Release
 
 on:
@@ -40,18 +40,16 @@ jobs:
           WANTED: ${{ inputs.version }}
         run: |
           tag=$(gh release view --repo LedFx/LedFx --json tagName --jq .tagName)
-          ledfx=${tag#v}
-          app=${WANTED:-$ledfx}
-          if [ -z "$WANTED" ] && grep -qx "ARG LEDFX_VERSION=$ledfx" ledfx/Dockerfile; then
-            release=false
-          else
-            release=true
-            if docker manifest inspect "$IMAGE:$app" > /dev/null 2>&1; then
-              echo "::error::$IMAGE:$app exists. A published version never changes."
-              exit 1
-            fi
+          python3 .github/look.py "$tag" "$WANTED" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+      - if: steps.look.outputs.release == 'true'
+        env:
+          APP: ${{ steps.look.outputs.app }}
+        run: |
+          if docker manifest inspect "$IMAGE:$APP" > /dev/null 2>&1; then
+            echo "::error::$IMAGE:$APP exists. A published version never changes."
+            exit 1
           fi
-          printf '%s\n' "app=$app" "ledfx=$ledfx" "release=$release" >> "$GITHUB_OUTPUT"
 
   build:
     needs: look
