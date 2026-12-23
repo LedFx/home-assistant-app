@@ -257,6 +257,8 @@ def test_only_home_assistant_reaches_ledfx(network: None) -> None:
     status, page = request("127.0.0.1", "GET", page_url, host=ELSEWHERE)
     assert (status, '<div id="app">' in page) == (200, True)
     assert request(NEIGHBOUR, "GET", f"http://{APP}:62001/api/info")[0] == 403
+    # Nobody listens on another address of the same computer.
+    assert request(SUPERVISOR, "GET", f"http://{NEIGHBOUR}:62001/api/info")[0] == 0
     assert request(NEIGHBOUR, "GET", f"http://{APP}:8888/api/info")[0] == 0
 
 
@@ -282,6 +284,14 @@ def test_direct_access_opens_the_port_with_the_check_of_the_name(network: None) 
     url = f"http://{APP}:8899/api/info"
     assert request(NEIGHBOUR, "GET", url)[0] == 200
     assert request(NEIGHBOUR, "GET", url, host=ELSEWHERE)[0] == 403
+
+
+def test_it_ends_when_nobody_can_see_its_page(network: None) -> None:
+    """Home Assistant then starts it again, if somebody turned its watchdog on."""
+    start_app()
+    docker("exec", "app", "sh", "-c", "kill $(cat /tmp/nginx.pid)")
+    state = ("inspect", "app", "-f", "{{.State.Status}} {{.State.ExitCode}}")
+    eventually(lambda: docker(*state).strip() == "exited 1", 30)
 
 
 def test_a_new_password_of_the_broker_arrives(network: None) -> None:

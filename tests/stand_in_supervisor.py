@@ -30,7 +30,8 @@ async def only_with_the_token(request: web.Request, handler) -> web.StreamRespon
 
 
 async def info(_request: web.Request) -> web.Response:
-    return web.json_response({"result": "ok", "data": {"ingress_port": INGRESS_PORT}})
+    data = {"ip_address": APP, "ingress_port": INGRESS_PORT}
+    return web.json_response({"result": "ok", "data": data})
 
 
 async def mqtt(_request: web.Request) -> web.Response:

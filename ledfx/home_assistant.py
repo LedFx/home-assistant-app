@@ -74,7 +74,7 @@ class Memory:
 
 
 class Supervisor:
-    """Home Assistant's Supervisor, which knows the port for the page and the broker."""
+    """Home Assistant's Supervisor, which knows where the page belongs, and the broker."""
 
     def __init__(self) -> None:
         # The token over TCP is the old way, for a Supervisor without the socket.
@@ -253,7 +253,7 @@ async def set_up(supervisor: Supervisor, options: Json) -> None:
 async def run() -> int:
     options = json.loads(OPTIONS_FILE.read_text())
     supervisor = Supervisor()
-    ingress_port = (await supervisor.get("/addons/self/info"))["ingress_port"]
+    app = await supervisor.get("/addons/self/info")
     # LedFx's image has a sound server of its own; here it is Home Assistant's.
     environment = {
         name: value
@@ -272,7 +272,8 @@ async def run() -> int:
     )
     NGINX_CONFIG.write_text(
         NGINX_TEMPLATE.read_text()
-        .replace("INGRESS_PORT", str(ingress_port))
+        .replace("APP_ADDRESS", app["ip_address"])
+        .replace("INGRESS_PORT", str(app["ingress_port"]))
         .replace("LEDFX_PORT", str(options["port"]))
     )
     nginx = await asyncio.create_subprocess_exec("nginx", "-c", str(NGINX_CONFIG))
