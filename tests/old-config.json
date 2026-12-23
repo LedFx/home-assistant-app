@@ -1,0 +1,72 @@
+{
+  "configuration_version": "2.3.6",
+  "host": "127.0.0.1",
+  "port": 8888,
+  "allowed_hosts": [
+    "*"
+  ],
+  "devices": [
+    {
+      "id": "desk",
+      "type": "dummy",
+      "config": {
+        "name": "Desk",
+        "pixel_count": 48
+      }
+    }
+  ],
+  "virtuals": [
+    {
+      "id": "desk",
+      "is_device": "desk",
+      "auto_generated": false,
+      "config": {
+        "name": "Desk"
+      },
+      "segments": [
+        [
+          "desk",
+          0,
+          47,
+          false
+        ]
+      ],
+      "effect": {
+        "type": "rainbow",
+        "config": {
+          "speed": 1
+        }
+      },
+      "active": true
+    }
+  ],
+  "integrations": [
+    {
+      "id": "home-assistant",
+      "type": "mqtt_hass",
+      "active": false,
+      "data": [],
+      "config": {
+        "name": "Home Assistant",
+        "topic": "homeassistant",
+        "ip_address": "192.0.2.8",
+        "port": 1883,
+        "username": "ledfx",
+        "password": "old"
+      }
+    }
+  ],
+  "scenes": {
+    "evening": {
+      "name": "Evening",
+      "virtuals": {
+        "desk": {
+          "type": "rainbow",
+          "config": {
+            "speed": 1
+          }
+        }
+      }
+    }
+  }
+}

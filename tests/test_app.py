@@ -1,0 +1,361 @@
+"""Runs the app's image as Home Assistant does, with stand-ins for Home Assistant
+and Music Assistant, and a real MQTT broker. As on Home Assistant's computer, all of
+them share one network, here one without a way out, and have an address each.
+
+    docker build -t ledfx-app:test ledfx
+    APP_IMAGE=ledfx-app:test uvx pytest tests
+"""
+
+import json
+import os
+import subprocess
+import time
+from collections.abc import Callable, Iterator
+from pathlib import Path
+
+import pytest
+
+IMAGE = os.environ["APP_IMAGE"]
+STAND_INS = "ledfx-app-stand-ins"
+BROKER_IMAGE = "eclipse-mosquitto:2"
+HERE = Path(__file__).parent
+FOLDER = "/api/hassio_ingress/Xs3VTestToken-1"
+ELSEWHERE = "home.example.org"  # a name that LedFx can't know
+
+SUPERVISOR = "172.30.32.2"
+APP = "172.30.32.10"
+BROKER = "172.30.32.20"
+MUSIC = "172.30.32.30"
+MUSIC_2 = "172.30.32.31"
+NEIGHBOUR = "172.30.32.40"
+IN_THE_NETWORK = ("--network", "container:computer")
+
+
+def docker(*arguments: str, given: str | None = None, check: bool = True) -> str:
+    done = subprocess.run(
+        ["docker", *arguments], input=given, capture_output=True, text=True, check=False
+    )
+    if check and done.returncode:
+        raise AssertionError(f"docker {arguments[0]}: {done.stderr or done.stdout}")
+    return done.stdout
+
+
+def logs(name: str) -> str:
+    done = subprocess.run(
+        ["docker", "logs", name], capture_output=True, text=True, check=False
+    )
+    return done.stdout + done.stderr
+
+
+def eventually[T](look: Callable[[], T], seconds: float = 60) -> T:
+    """What look returns once it is true."""
+    end = time.monotonic() + seconds
+    while True:
+        try:
+            if seen := look():
+                return seen
+            problem = f"still {seen!r}"
+        except AssertionError as error:
+            problem = str(error)
+        if time.monotonic() > end:
+            others = "".join(logs(name)[-1500:] for name in ("music", "supervisor"))
+            raise AssertionError(f"{problem}\n{others}\n{logs('app')[-3000:]}")
+        time.sleep(0.5)
+
+
+ASK = """
+import http.client, json, sys, urllib.parse
+source, method, url, host, body = sys.argv[1:]
+url = urllib.parse.urlsplit(url)
+headers = {"Content-Type": "application/json", "Host": host or url.netloc}
+connection = http.client.HTTPConnection(url.netloc, timeout=20, source_address=(source, 0))
+try:
+    connection.request(method, url.path + "?" + url.query, body or None, headers)
+except ConnectionRefusedError:
+    print(0); sys.exit()
+answer = connection.getresponse()
+print(answer.status); print(answer.read().decode())
+"""
+
+
+def request(
+    source: str, method: str, url: str, *, host: str = "", body: object = None
+) -> tuple[int, str]:
+    """The status and the text of the answer, or 0 when nobody listens there."""
+    text = "" if body is None else json.dumps(body)
+    ask = ("python", "-c", ASK, source, method, url, host, text)
+    status, _, answer = docker("exec", "supervisor", *ask).partition("\n")
+    return int(status), answer
+
+
+def ledfx(method: str, path: str, body: object = None) -> object:
+    """LedFx's API as the page uses it: through Home Assistant, from outside."""
+    url = f"http://127.0.0.1:8123{FOLDER}/api/v2{path}"
+    status, answer = request("127.0.0.1", method, url, host=ELSEWHERE, body=body)
+    assert 200 <= status < 300, f"{method} {path}: {status} {answer[:500]}"
+    return json.loads(answer) if answer.strip() else None
+
+
+def put_file(container: str, path: str, content: str) -> None:
+    docker("exec", "-i", container, "sh", "-c", f"cat > {path}", given=content)
+
+
+@pytest.fixture(scope="session")
+def stand_ins() -> None:
+    build = ("build", "-q", "-t", STAND_INS, "--build-arg", f"APP_IMAGE={IMAGE}")
+    docker(*build, str(HERE))
+
+
+@pytest.fixture
+def network(stand_ins: None) -> Iterator[None]:
+    names = ("app", "sound", "supervisor", "broker", "music", "music2", "computer")
+    volumes = ("app-data", "app-config", "supervisor-run", "sound-run")
+
+    def clean() -> None:
+        docker("rm", "-f", "-v", *names, check=False)
+        docker("volume", "rm", "-f", *volumes, check=False)
+        docker("network", "rm", "app-test", check=False)
+
+    clean()
+    subnet = "172.30.32.0/23"
+    docker("network", "create", "--internal", "--subnet", subnet, "app-test")
+    others = (SUPERVISOR, BROKER, MUSIC, MUSIC_2, NEIGHBOUR)
+    addresses = "".join(f"ip addr add {other}/23 dev eth0; " for other in others)
+    docker(
+        *("run", "-d", "--name", "computer", "--network", "app-test", "--ip", APP),
+        *("--cap-add", "NET_ADMIN", "--add-host", f"supervisor:{SUPERVISOR}"),
+        *("--add-host", f"core-mosquitto:{BROKER}", "--entrypoint", "sh"),
+        *(BROKER_IMAGE, "-c", f"{addresses} echo ready; exec sleep 100000"),
+    )
+    eventually(lambda: "ready" in logs("computer"), 10)
+    start_python("supervisor", "stand_in_supervisor.py")
+    yield
+    clean()
+
+
+def start_python(name: str, script: str, *arguments: str) -> None:
+    docker(
+        *("run", "-d", "--name", name, *IN_THE_NETWORK),
+        *("-v", "supervisor-run:/run/supervisor", STAND_INS, script, *arguments),
+    )
+    eventually(lambda: "ready" in logs(name), 30)
+
+
+def start_broker(password: str) -> None:
+    script = (
+        'mosquitto_passwd -b -c /tmp/users addons "$0" && chmod 644 /tmp/users && '
+        f"printf 'listener 1883 {BROKER}\nallow_anonymous false\npassword_file /tmp/users\n' "
+        "> /tmp/m.conf && exec mosquitto -c /tmp/m.conf"
+    )
+    docker("rm", "-f", "-v", "broker", check=False)
+    docker(
+        *("run", "-d", "--name", "broker", *IN_THE_NETWORK),
+        *("--entrypoint", "sh", BROKER_IMAGE, "-c", script, password),
+    )
+    service = {
+        "host": "core-mosquitto",
+        "port": 1883,
+        "ssl": False,
+        "protocol": "3.1.1",
+        "username": "addons",
+        "password": password,
+    }
+    put_file("supervisor", "/state/mqtt.json", json.dumps(service))
+
+
+def start_app(
+    *, over_socket: bool = True, config: object = None, **options: object
+) -> None:
+    given = {
+        "lights_in_home_assistant": True,
+        "direct_access": False,
+        "port": 8888,
+        "log_level": "info",
+        **options,
+    }
+    docker("stop", "-t", "30", "app", check=False)  # as Home Assistant does
+    docker("rm", "-f", "-v", "app", check=False)
+    volumes = ("-v", "app-data:/data", "-v", "app-config:/config")
+    files = {"/data/options.json": given}
+    if config is not None:
+        files["/config/config.json"] = config
+    for path, content in files.items():
+        docker(
+            *("run", "-i", "--rm", "--user", "0", "--network", "none", *volumes),
+            *("--entrypoint", "sh", IMAGE, "-c", f"cat > {path}"),
+            given=json.dumps(content),
+        )
+    if over_socket:
+        way = ("-e", "SUPERVISOR_SOCKET=/run/supervisor/api/supervisor.sock")
+    else:
+        way = ("-e", "SUPERVISOR_TOKEN=token-of-the-test")
+    sound = (
+        *("-v", "sound-run:/run/audio:ro"),
+        *("-v", f"{HERE}/sound/client.conf:/etc/pulse/client.conf:ro"),
+        *("-v", f"{HERE}/sound/asound.conf:/etc/asound.conf:ro"),
+    )
+    docker(
+        *("run", "-d", "--name", "app", *IN_THE_NETWORK, "--init", *volumes, *way),
+        *sound,
+        *("-v", "supervisor-run:/run/supervisor", "-e", "BETWEEN_SEARCHES_S=1", IMAGE),
+    )
+    eventually(lambda: ledfx("GET", "/integrations") is not None, 60)
+
+
+def of_home_assistant() -> list[dict]:
+    return [i for i in ledfx("GET", "/integrations") if i["type"] == "mqtt_hass"]
+
+
+def connected() -> list[dict]:
+    return [i for i in of_home_assistant() if i["status"] == "connected"]
+
+
+def memory() -> dict:
+    return json.loads(docker("exec", "app", "cat", "/data/set-up.json"))
+
+
+def test_a_new_app_hears_music_assistant_and_shows_up_in_home_assistant(
+    network: None,
+) -> None:
+    start_python("music", "stand_in_music_assistant.py", MUSIC, "Music Assistant")
+    start_broker("first")
+    start_app()
+
+    eventually(connected)
+    # Home Assistant says "online" when it starts. LedFx answers within 10 seconds.
+    login = f"-h {BROKER} -u addons -P first"
+    listen = f"mosquitto_sub {login} -t 'homeassistant/#' -F %t -W 14"
+    say = f"sleep 1; mosquitto_pub {login} -t homeassistant/status -m online"
+    heard = docker("exec", "broker", "sh", "-c", f"({say}) & {listen}", check=False)
+    assert "homeassistant/switch/ledfxlights/config" in heard
+
+    eventually(lambda: memory()["sound_done"])
+    sound = ledfx("GET", "/audio/devices")
+    chosen = [i for i in sound["inputs"] if i["id"] == sound["chosen_id"]]
+    assert [i["kind"] for i in chosen] == ["sendspin"]
+    eventually(lambda: ledfx("GET", "/audio/devices")["state"] == "running")
+    assert ledfx("GET", "/config?key=check_for_updates") == {"check_for_updates": False}
+
+
+def test_only_home_assistant_reaches_ledfx(network: None) -> None:
+    start_app(over_socket=False)
+    page_url = f"http://127.0.0.1:8123{FOLDER}/"
+    status, page = request("127.0.0.1", "GET", page_url, host=ELSEWHERE)
+    assert (status, '<div id="app">' in page) == (200, True)
+    assert request(NEIGHBOUR, "GET", f"http://{APP}:62001/api/info")[0] == 403
+    assert request(NEIGHBOUR, "GET", f"http://{APP}:8888/api/info")[0] == 0
+
+
+def test_direct_access_opens_the_port_with_the_check_of_the_name(network: None) -> None:
+    start_app(direct_access=True, port=8899)
+    url = f"http://{APP}:8899/api/info"
+    assert request(NEIGHBOUR, "GET", url)[0] == 200
+    assert request(NEIGHBOUR, "GET", url, host=ELSEWHERE)[0] == 403
+
+
+def test_a_new_password_of_the_broker_arrives(network: None) -> None:
+    start_broker("first")
+    start_app()
+    eventually(connected)
+    start_broker("second")
+    start_app()
+    eventually(connected)
+
+
+def test_what_somebody_changed_or_removed_stays_so(network: None) -> None:
+    start_broker("first")
+    start_app()
+    [ours] = eventually(connected)
+    path = f"/integrations/{ours['id']}"
+    change = {"config": {"port": 1884, "password": "first"}}
+    ledfx("PATCH", path, change)
+    start_broker("second")
+    start_app()
+    time.sleep(5)
+    assert of_home_assistant()[0]["config"]["port"] == 1884
+
+    ledfx("DELETE", path)
+    start_app()
+    time.sleep(5)
+    assert of_home_assistant() == []
+
+
+def test_off_and_on_again_makes_a_new_connection(network: None) -> None:
+    start_broker("first")
+    start_app()
+    [first] = eventually(connected)
+    start_app(lights_in_home_assistant=False)
+    eventually(lambda: of_home_assistant() == [])
+    eventually(lambda: not memory()["mqtt_done"])
+    start_app()
+    [second] = eventually(connected)
+    assert second["id"] != first["id"]
+
+
+def test_it_goes_on_without_a_broker_and_takes_one_that_comes_later(
+    network: None,
+) -> None:
+    start_app()
+    assert of_home_assistant() == []
+    start_broker("first")
+    start_app()
+    eventually(connected)
+
+
+def test_it_chooses_no_sound_when_there_are_two_servers(network: None) -> None:
+    start_python("music", "stand_in_music_assistant.py", MUSIC, "Kitchen")
+    start_python("music2", "stand_in_music_assistant.py", MUSIC_2, "Studio")
+    start_app()
+    eventually(lambda: "Several Sendspin servers" in logs("app"), 30)
+    assert ledfx("GET", "/sendspin-servers") == []
+
+
+def test_it_hears_the_sound_card_of_home_assistant(network: None) -> None:
+    """Its sound server runs in another container. Here it has a tone for a sound card."""
+    server = (
+        "HOME=/root exec pulseaudio -n --daemonize=no --exit-idle-time=-1 "
+        "--disable-shm=yes --load=module-sine-source "
+        "--load='module-native-protocol-unix auth-anonymous=1 "
+        "socket=/run/audio/pulse.sock'"
+    )
+    docker(
+        *("run", "-d", "--name", "sound", *IN_THE_NETWORK, "--user", "0"),
+        *("-v", "sound-run:/run/audio", "--entrypoint", "sh", STAND_INS, "-c", server),
+    )
+    start_app()
+    inputs = ledfx("GET", "/audio/devices")["inputs"]
+    [default] = [i for i in inputs if i["kind"] == "system" and i["name"] == "default"]
+    ledfx("PATCH", "/config", {"audio": {"audio_device_id": default["id"]}})
+    strip = {"type": "dummy", "config": {"name": "Strip", "pixel_count": 30}}
+    ledfx("POST", "/devices", strip)
+    [light] = ledfx("GET", "/virtuals")
+    effect = {"type": "energy", "config": {}}
+    ledfx("PUT", f"/virtuals/{light['id']}/effect", effect)
+    eventually(lambda: ledfx("GET", "/audio/devices")["state"] == "running")
+
+
+def test_settings_from_another_ledfx_can_be_imported_on_the_page(network: None) -> None:
+    start_app()
+    config = json.loads((HERE / "old-config.json").read_text())
+    ledfx("POST", "/config/import", config)
+    eventually(lambda: [v["name"] for v in ledfx("GET", "/virtuals")] == ["Desk"])
+
+
+def test_the_settings_of_an_older_app_work_when_copied(network: None) -> None:
+    config = json.loads((HERE / "old-config.json").read_text())
+    start_broker("first")
+    start_app(config=config)
+    lights = {light["name"] for light in ledfx("GET", "/virtuals")}
+    assert {virtual["config"]["name"] for virtual in config["virtuals"]} <= lights
+    eventually(lambda: memory()["mqtt_done"])
+    # It has a connection to Home Assistant already: that one stays.
+    assert [i["config"]["ip_address"] for i in of_home_assistant()] == ["192.0.2.8"]
+
+
+def test_it_is_healthy_and_stops_in_time(network: None) -> None:
+    start_app()
+    docker("exec", "app", "python", "/app/home_assistant.py", "--is-healthy")
+    before = time.monotonic()
+    docker("stop", "-t", "30", "app")
+    assert time.monotonic() - before < 25
+    assert docker("inspect", "app", "-f", "{{.State.ExitCode}}").strip() == "0"
