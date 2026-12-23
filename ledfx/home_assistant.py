@@ -1,0 +1,272 @@
+"""Starts LedFx as an app of Home Assistant, and sets up what Home Assistant
+knows already: its MQTT broker, and Music Assistant's sound."""
+
+import asyncio
+import json
+import logging
+import os
+import signal
+import sys
+import urllib.request
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+import aiohttp
+
+_LOGGER = logging.getLogger("home_assistant")
+
+SETTINGS_FOLDER = Path("/config")
+OPTIONS_FILE = Path("/data/options.json")
+MEMORY_FILE = Path("/data/set-up.json")
+
+# The only address that Home Assistant shows an app's page from.
+SUPERVISOR_ADDRESS = "172.30.32.2"
+LOG_OPTIONS = {"warning": [], "info": ["-v"], "debug": ["-vv"]}
+
+START_LIMIT_S = 120
+# Music Assistant can start later than this app, when the computer starts.
+SEARCHES = 10
+BETWEEN_SEARCHES_S = float(os.getenv("BETWEEN_SEARCHES_S", "30"))
+
+Json = dict[str, Any]
+
+
+class Refused(Exception):
+    """Home Assistant's Supervisor or LedFx said no."""
+
+
+@dataclass
+class Memory:
+    """What this app did in LedFx, so that it does nothing twice: what somebody
+    changes or removes in LedFx stays that way."""
+
+    updates_done: bool = False
+    sound_done: bool = False
+    mqtt_done: bool = False
+    mqtt_id: str | None = None  # the integration that this app added
+    mqtt_settings: Json | None = None  # and what it gave it
+
+    @classmethod
+    def load(cls) -> "Memory":
+        if not MEMORY_FILE.exists():
+            return cls()
+        return cls(**json.loads(MEMORY_FILE.read_text()))
+
+    def save(self) -> None:
+        new = MEMORY_FILE.with_suffix(".new")
+        new.touch(mode=0o600)
+        new.write_text(json.dumps(asdict(self)))
+        new.replace(MEMORY_FILE)
+
+
+class Supervisor:
+    """Home Assistant's Supervisor, which knows the port for the page and the broker."""
+
+    def __init__(self) -> None:
+        # The token over TCP is the old way, for a Supervisor without the socket.
+        self._socket = os.getenv("SUPERVISOR_SOCKET", "")
+        self._token = os.getenv("SUPERVISOR_TOKEN", "")
+
+    async def get(self, path: str) -> Json:
+        if Path(self._socket).is_socket():
+            session = aiohttp.ClientSession(
+                connector=aiohttp.UnixConnector(self._socket)
+            )
+        else:
+            session = aiohttp.ClientSession(
+                headers={"Authorization": f"Bearer {self._token}"}
+            )
+        async with session, session.get(f"http://supervisor{path}") as response:
+            answer = await response.json()
+        if answer["result"] != "ok":
+            raise Refused(answer.get("message", path))
+        return answer["data"]
+
+
+class LedFx:
+    """The API of the LedFx that runs here."""
+
+    def __init__(self, session: aiohttp.ClientSession, port: int) -> None:
+        self._session = session
+        self._address = f"http://127.0.0.1:{port}/api/v2"
+
+    async def ask(self, method: str, path: str, body: Json | None = None) -> Any:
+        async with self._session.request(
+            method, self._address + path, json=body
+        ) as response:
+            if response.status == 204:
+                return None
+            answer = await response.json()
+            if response.status >= 400:
+                raise Refused(answer.get("detail", f"{method} {path}"))
+            return answer
+
+    async def wait_until_it_answers(self) -> None:
+        async with asyncio.timeout(START_LIMIT_S):
+            while True:
+                try:
+                    await self.ask("GET", "/integrations")
+                    return
+                except (aiohttp.ClientError, Refused):
+                    await asyncio.sleep(0.5)
+
+    async def find_sendspin_servers(self) -> list[Json]:
+        job = await self.ask("POST", "/discovery/sendspin")
+        while job["status"] == "running":
+            await asyncio.sleep(0.5)
+            job = await self.ask("GET", f"/jobs/{job['id']}")
+        return job["result"] or []
+
+
+async def leave_updates_to_home_assistant(ledfx: LedFx, memory: Memory) -> None:
+    if memory.updates_done:
+        return
+    await ledfx.ask("PATCH", "/config", {"check_for_updates": False})
+    memory.updates_done = True
+    memory.save()
+
+
+async def listen_to_music_assistant(ledfx: LedFx, memory: Memory) -> None:
+    """Take the sound of the only Sendspin server there is, unless somebody chose
+    a sound input. Music Assistant is such a server."""
+    if memory.sound_done:
+        return
+    for search in range(SEARCHES):
+        if search:
+            await asyncio.sleep(BETWEEN_SEARCHES_S)
+        found = await ledfx.find_sendspin_servers()
+        sound = await ledfx.ask("GET", "/audio/devices")
+        if sound["chosen_id"] or await ledfx.ask("GET", "/sendspin-servers"):
+            break
+        if len(found) > 1:
+            _LOGGER.warning("Several Sendspin servers: choose one on LedFx's page")
+            return
+        if found:
+            await _choose(ledfx, found[0])
+            _LOGGER.warning("LedFx listens to %s", found[0]["name"])
+            break
+    else:
+        return  # The next start looks again.
+    memory.sound_done = True
+    memory.save()
+
+
+async def _choose(ledfx: LedFx, server: Json) -> None:
+    new = {"name": server["name"], "server_url": server["server_url"]}
+    await ledfx.ask("POST", "/sendspin-servers", new)
+    sound = await ledfx.ask("GET", "/audio/devices")
+    [server_id] = [i["id"] for i in sound["inputs"] if i["kind"] == "sendspin"]
+    await ledfx.ask("PATCH", "/config", {"audio": {"audio_device_id": server_id}})
+
+
+async def show_the_lights_in_home_assistant(
+    supervisor: Supervisor, ledfx: LedFx, memory: Memory, wanted: bool
+) -> None:
+    """Connect LedFx to Home Assistant's broker. LedFx's lights and scenes then
+    appear there by themselves."""
+    integrations = await ledfx.ask("GET", "/integrations")
+    ours = [i for i in integrations if i["id"] == memory.mqtt_id]
+    if not wanted:
+        if ours:
+            await ledfx.ask("DELETE", f"/integrations/{memory.mqtt_id}")
+        memory.mqtt_done = False
+        memory.mqtt_id = memory.mqtt_settings = None
+        memory.save()
+        return
+    try:
+        broker = await supervisor.get("/services/mqtt")
+    except Refused as no_broker:
+        _LOGGER.info("No MQTT broker from Home Assistant: %s", no_broker)
+        return
+    settings = {
+        "ip_address": broker["host"],
+        "port": int(broker["port"]),
+        "username": broker.get("username") or "",
+        "password": broker.get("password") or "",
+        "tls": bool(broker.get("ssl")),
+    }
+    if not memory.mqtt_done:
+        # Settings from another LedFx can have the integration already.
+        if not any(i.get("type") == "mqtt_hass" for i in integrations):
+            new = {"type": "mqtt_hass", "active": True, "config": settings}
+            memory.mqtt_id = (await ledfx.ask("POST", "/integrations", new))["id"]
+            memory.mqtt_settings = settings
+            _LOGGER.warning("LedFx's lights and scenes appear in Home Assistant")
+        memory.mqtt_done = True
+        memory.save()
+        return
+
+    given = memory.mqtt_settings
+    if not ours or given is None or settings == given:
+        return
+    # LedFx never shows the password, so only the others can be compared.
+    if any(ours[0]["config"][k] != given[k] for k in given if k != "password"):
+        return
+    path = f"/integrations/{memory.mqtt_id}"
+    await ledfx.ask("PATCH", path, {"config": settings})
+    memory.mqtt_settings = settings
+    memory.save()
+    _LOGGER.warning("LedFx has the new settings of Home Assistant's MQTT broker")
+
+
+async def set_up(supervisor: Supervisor, options: Json) -> None:
+    async with aiohttp.ClientSession() as session:
+        ledfx = LedFx(session, options["port"])
+        await ledfx.wait_until_it_answers()
+        memory = Memory.load()
+        for step in (
+            leave_updates_to_home_assistant(ledfx, memory),
+            show_the_lights_in_home_assistant(
+                supervisor, ledfx, memory, options["lights_in_home_assistant"]
+            ),
+            listen_to_music_assistant(ledfx, memory),
+        ):
+            try:
+                await step
+            except (Refused, aiohttp.ClientError, TimeoutError) as error:
+                # LedFx works without it, and the next start tries again.
+                _LOGGER.warning("Not set up: %s", error)
+
+
+async def run() -> int:
+    options = json.loads(OPTIONS_FILE.read_text())
+    supervisor = Supervisor()
+    ingress_port = (await supervisor.get("/addons/self/info"))["ingress_port"]
+    # LedFx's image has a sound server of its own; here it is Home Assistant's.
+    environment = {
+        name: value
+        for name, value in os.environ.items()
+        if name
+        not in ("PULSE_SERVER", "PULSE_COOKIE", "SUPERVISOR_TOKEN", "HASSIO_TOKEN")
+    }
+    process = await asyncio.create_subprocess_exec(
+        "ledfx",
+        *("--config", str(SETTINGS_FOLDER)),
+        *("--host", "0.0.0.0" if options["direct_access"] else "127.0.0.1"),
+        *("--port", str(options["port"])),
+        *("--trusted-proxy", SUPERVISOR_ADDRESS, "--proxy-port", str(ingress_port)),
+        "--no-tray",
+        *LOG_OPTIONS[options["log_level"]],
+        env=environment,
+    )
+    loop = asyncio.get_running_loop()
+    for number in (signal.SIGTERM, signal.SIGINT):
+        loop.add_signal_handler(number, process.send_signal, signal.SIGTERM)
+    setting_up = asyncio.create_task(set_up(supervisor, options))
+    exit_code = await process.wait()
+    setting_up.cancel()
+    return exit_code
+
+
+def is_healthy() -> bool:
+    address = Path(os.environ["LEDFX_HTTP_ADDRESS_FILE"]).read_text()
+    with urllib.request.urlopen(f"http://{address}/api/info", timeout=8) as answer:
+        return answer.status == 200
+
+
+if __name__ == "__main__":
+    if "--is-healthy" in sys.argv:
+        sys.exit(not is_healthy())
+    logging.basicConfig(format="[%(levelname)-8s] %(name)-30s : %(message)s")
+    sys.exit(asyncio.run(run()))

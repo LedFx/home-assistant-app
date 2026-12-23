@@ -1,0 +1,26 @@
+# LedFx's own image has all it needs already. Without a RUN here, one computer
+# can build the image for both architectures.
+ARG LEDFX_IMAGE=ghcr.io/ledfx/ledfx
+ARG LEDFX_VERSION=3.0.0
+FROM ${LEDFX_IMAGE}:${LEDFX_VERSION}
+
+# The settings folder belongs to root in Home Assistant.
+USER root
+ENV HOME=/root
+COPY home_assistant.py /app/home_assistant.py
+
+ENV LEDFX_HTTP_ADDRESS_FILE=/tmp/ledfx-address
+HEALTHCHECK --interval=60s --timeout=10s --start-period=120s \
+    CMD ["python", "/app/home_assistant.py", "--is-healthy"]
+# Not the SIGINT of LedFx's image: home_assistant.py passes this one on.
+STOPSIGNAL SIGTERM
+ENTRYPOINT ["python", "/app/home_assistant.py"]
+
+ARG BUILD_VERSION=dev
+ARG BUILD_ARCH=amd64
+LABEL \
+    io.hass.type="app" \
+    io.hass.version="${BUILD_VERSION}" \
+    io.hass.arch="${BUILD_ARCH}" \
+    org.opencontainers.image.title="LedFx for Home Assistant" \
+    org.opencontainers.image.source="https://github.com/LedFx/home-assistant-app"

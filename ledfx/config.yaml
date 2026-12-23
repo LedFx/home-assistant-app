@@ -1,0 +1,41 @@
+# https://contributors.home-assistant.io/apps/reference/configuration/
+name: LedFx
+# The LedFx in it. A change to the app alone adds a fourth number: 3.0.0.1.
+# The release workflow writes this once the image is there: don't edit it by hand.
+version: "3.0.0"
+slug: ledfx
+description: Lights that move with your music
+url: https://github.com/LedFx/home-assistant-app
+image: ghcr.io/ledfx/home-assistant-app
+arch:
+  - aarch64
+  - amd64
+stage: experimental
+startup: application
+boot: auto
+# LedFx puts its lights out and saves before it stops.
+timeout: 30
+# To find lights and Music Assistant, and to send to the lights.
+host_network: true
+ingress: true
+ingress_port: 0 # Home Assistant picks a free one, and tells home_assistant.py.
+panel_icon: mdi:led-strip-variant
+panel_title: LedFx
+audio: true
+services:
+  - mqtt:want
+map:
+  - type: app_config
+    read_only: false
+backup_exclude:
+  - "*ledfx.log*"
+options:
+  lights_in_home_assistant: true
+  direct_access: false
+  port: 8888
+  log_level: warning
+schema:
+  lights_in_home_assistant: bool
+  direct_access: bool
+  port: port
+  log_level: list(warning|info|debug)

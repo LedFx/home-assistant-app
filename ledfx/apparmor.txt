@@ -1,0 +1,47 @@
+#include <tunables/global>
+
+profile ledfx flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+
+  network,
+  # Files that somebody put into the settings folder can belong to another user.
+  capability dac_override,
+  capability fowner,
+  capability chown,
+  # The Supervisor puts the repository's id before the name of this profile.
+  signal (send, receive) peer=*_ledfx,
+  signal (receive) peer=unconfined,
+  signal (receive) peer=docker-default,
+
+  # Programs: Python, LedFx, and what Python uses to find libraries.
+  /sbin/docker-init ix,
+  /{,usr/}{,s}bin/** ix,
+  /usr/local/bin/** ix,
+  /app/** rmix,
+  /usr/** rm,
+  /lib{,64}/** rm,
+  /etc/** r,
+
+  # LedFx's settings, and what this app keeps for itself.
+  /config/ r,
+  /config/** rwkl,
+  /data/ r,
+  /data/** rwkl,
+
+  # Home Assistant's sound and its Supervisor.
+  /run/audio/** rw,
+  /run/supervisor/** rw,
+
+  /root/** rwk,
+  /tmp/ r,
+  /tmp/** rwkm,
+  /var/tmp/** rwkm,
+  /dev/shm/ r,
+  /dev/shm/** rwkm,
+  /run/** r,
+  /proc/ r,
+  /proc/** r,
+  /proc/*/{comm,task/*/comm} rw,
+  /sys/** r,
+  /dev/{null,zero,full,random,urandom,tty} rw,
+}
