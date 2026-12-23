@@ -8,6 +8,9 @@ profile ledfx flags=(attach_disconnected,mediate_deleted) {
   capability dac_override,
   capability fowner,
   capability chown,
+  # nginx's worker sets its user and group, though both stay root.
+  capability setgid,
+  capability setuid,
   # The Supervisor puts the repository's id before the name of this profile.
   signal (send, receive) peer=*_ledfx,
   signal (receive) peer=unconfined,

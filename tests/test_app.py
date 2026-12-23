@@ -8,6 +8,7 @@ them share one network, here one without a way out, and have an address each.
 
 import json
 import os
+import re
 import subprocess
 import time
 from collections.abc import Callable, Iterator
@@ -19,6 +20,10 @@ IMAGE = os.environ["APP_IMAGE"]
 STAND_INS = "ledfx-app-stand-ins"
 BROKER_IMAGE = "eclipse-mosquitto:2"
 HERE = Path(__file__).parent
+PROFILE = (HERE.parent / "ledfx" / "apparmor.txt").read_text()
+# What root may do in the app. Docker takes the rest away here, as AppArmor does in
+# Home Assistant.
+RIGHTS = re.findall(r"^  capability (\w+),$", PROFILE, re.MULTILINE)
 FOLDER = "/api/hassio_ingress/Xs3VTestToken-1"
 ELSEWHERE = "home.example.org"  # a name that LedFx can't know
 
@@ -208,9 +213,10 @@ def start_app(
         *("-v", f"{HERE}/sound/client.conf:/etc/pulse/client.conf:ro"),
         *("-v", f"{HERE}/sound/asound.conf:/etc/asound.conf:ro"),
     )
+    rights = [f"--cap-add={right}" for right in RIGHTS]
     docker(
         *("run", "-d", "--name", "app", *IN_THE_NETWORK, "--init", *volumes, *way),
-        *sound,
+        *("--cap-drop=ALL", *rights, *sound),
         *("-v", "supervisor-run:/run/supervisor", "-e", "BETWEEN_SEARCHES_S=1", IMAGE),
     )
     eventually(lambda: ledfx("GET", "/integrations") is not None, 60)
@@ -257,6 +263,7 @@ def test_only_home_assistant_reaches_ledfx(network: None) -> None:
     status, page = request("127.0.0.1", "GET", page_url, host=ELSEWHERE)
     assert (status, '<div id="app">' in page) == (200, True)
     assert request(NEIGHBOUR, "GET", f"http://{APP}:62001/api/info")[0] == 403
+    assert "[emerg]" not in logs("app")  # nginx has the rights that it needs
     # Nobody listens on another address of the same computer.
     assert request(SUPERVISOR, "GET", f"http://{NEIGHBOUR}:62001/api/info")[0] == 0
     assert request(NEIGHBOUR, "GET", f"http://{APP}:8888/api/info")[0] == 0
