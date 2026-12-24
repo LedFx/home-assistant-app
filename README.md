@@ -1,16 +1,21 @@
 # LedFx for Home Assistant
 
-> **Not ready to install yet: it waits for LedFx 3.0.0.** It has run on Home Assistant
-> OS 18.4 in a virtual machine (64-bit Intel), not yet in a home or on a Raspberry Pi.
-> Testers are welcome in [LedFx#2881](https://github.com/LedFx/LedFx/issues/2881).
+> **It is new, and marked as experimental.** It has run on Home Assistant OS 18.4 in virtual
+> machines, one of them in a real home. It hasn't run on a Raspberry Pi
+> yet, though our automatic tests pass on an ARM computer. We haven't tried it with a real
+> sound card, or with real lights that follow the music. Testers are welcome: tell us how
+> it goes in [LedFx#2881](https://github.com/LedFx/LedFx/issues/2881).
 
 [LedFx](https://github.com/LedFx/LedFx) lets LED lights move with your music. This
 repository has the app (add-on) that runs it in Home Assistant.
 
-1. In Home Assistant, open **Settings > Apps > App store**.
-2. In the menu at the top right, choose **Repositories** and add
-   `https://github.com/LedFx/home-assistant-app`.
-3. Install **LedFx**, start it, and turn on **Show in sidebar**.
+1. Add this repository to your Home Assistant:
+
+   [![Add app repository to My Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FLedFx%2Fhome-assistant-app)
+
+   Or open **Settings > Apps > App store**, choose **Repositories** in the menu at the top
+   right, and add `https://github.com/LedFx/home-assistant-app`.
+2. Install **LedFx**, start it, and turn on **Show in sidebar**.
 
 It needs Home Assistant OS on a 64-bit computer (Intel, AMD or ARM, such as a
 Raspberry Pi 4 or 5). In a virtual machine on Intel or AMD, set the type of the processor

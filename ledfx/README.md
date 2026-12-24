@@ -1,8 +1,10 @@
 # LedFx
 
-**Not ready to install yet: it waits for LedFx 3.0.0.** It has run on Home Assistant
-OS 18.4 in a virtual machine (64-bit Intel), not yet in a home or on a Raspberry Pi.
-Testers are welcome in [LedFx#2881](https://github.com/LedFx/LedFx/issues/2881).
+**It is new, and marked as experimental.** It has run on Home Assistant OS 18.4 in virtual
+machines, one of them in a real home. It hasn't run on a Raspberry Pi
+yet, though our automatic tests pass on an ARM computer. We haven't tried it with a real
+sound card, or with real lights that follow the music. Testers are welcome: tell us how
+it goes in [LedFx#2881](https://github.com/LedFx/LedFx/issues/2881).
 
 Lights that move with your music: on WLED, Hue, Nanoleaf, LIFX and many others.
 
