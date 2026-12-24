@@ -1,12 +1,11 @@
 # https://contributors.home-assistant.io/apps/reference/configuration/
-name: LedFx
-# The LedFx in it. A change to the app alone adds a fourth number: 3.0.0.1.
-# The release workflow writes this once the image is there: don't edit it by hand.
-version: "3.0.0"
+name: LedFx (before 3.0.0)
+# To try LedFx before 3.0.0 is out: Home Assistant builds the app itself, on LedFx's main
+# of 2026-12-25. Goes away with the release.
+version: "3.0.0-edge.1"
 slug: ledfx
 description: Lights that move with your music
 url: https://github.com/LedFx/home-assistant-app
-image: ghcr.io/ledfx/home-assistant-app
 arch:
   - aarch64
   - amd64
