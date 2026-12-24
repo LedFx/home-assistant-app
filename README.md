@@ -1,8 +1,8 @@
 # LedFx for Home Assistant
 
-> **Not ready to install yet: it waits for LedFx 3.0.0.** It has run in Home
-> Assistant's development container, not yet in a home. Testers are welcome in
-> [LedFx#2881](https://github.com/LedFx/LedFx/issues/2881).
+> **Not ready to install yet: it waits for LedFx 3.0.0.** It has run on Home Assistant
+> OS 18.4 in a virtual machine (64-bit Intel), not yet in a home or on a Raspberry Pi.
+> Testers are welcome in [LedFx#2881](https://github.com/LedFx/LedFx/issues/2881).
 
 [LedFx](https://github.com/LedFx/LedFx) lets LED lights move with your music. This
 repository has the app (add-on) that runs it in Home Assistant.
@@ -25,6 +25,12 @@ APP_IMAGE=ledfx-app:test uvx pytest tests
 The tests run the app beside stand-ins for Home Assistant and Music Assistant, with a
 real MQTT broker, on a Docker network without a way out. To build it on another LedFx,
 add `--build-arg LEDFX_IMAGE=…` and `--build-arg LEDFX_VERSION=…`.
+
+What AppArmor refuses the app shows only on Home Assistant OS, in the log of its host:
+
+```shell
+journalctl _TRANSPORT=audit | grep 'apparmor="DENIED"'
+```
 
 A new LedFx comes in by itself: see `.github/workflows/release.yml`.
 
