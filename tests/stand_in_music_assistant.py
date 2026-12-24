@@ -39,7 +39,7 @@ async def main(address: str, name: str) -> None:
     )
     print("ready", flush=True)
     client_id = await came.get()
-    await server.trust_unpaired(client_id)
+    await server.approve_unpaired(client_id)
     client = server.get_client(client_id)
     print("connected:", client.name, flush=True)
     stream = client.group.start_stream()
