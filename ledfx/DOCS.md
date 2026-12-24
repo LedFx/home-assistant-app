@@ -22,12 +22,23 @@ LedFx's **Audio** page.
 
 ## Lights and scenes in Home Assistant
 
-There are two ways, and you type nothing in either.
+There are two ways. LedFx connects itself in both: you type no address and no password.
 
-**With LedFx's own integration.** Install LedFx's integration in Home Assistant (its address
-comes here once it is published) and restart Home Assistant. Then add LedFx under
-**Settings > Devices & services**, where Home Assistant has found it. It needs no broker, and
+**With LedFx's own integration.** It needs Home Assistant 2026.11 or newer, and no broker. It
 ends the connection through MQTT, so that no light is there twice.
+
+1. Open [the integration](https://github.com/LedFx/home-assistant-integration) in the
+   Marketplace of your Home Assistant:
+
+   [![Open LedFx's integration on My Home Assistant](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=LedFx&repository=home-assistant-integration&category=integration)
+
+   If your Marketplace doesn't know it yet, it asks you to connect a GitHub account. Then
+   open the link again, and add it.
+2. Select **Install**. The setup opens by itself.
+3. Choose **Use the app** and confirm.
+
+If you closed the setup, open **Settings > Devices & services**, select **Add integration**
+and choose **LedFx**.
 
 **With MQTT.** Install an MQTT broker, such as the **Mosquitto broker** app, and set up Home
 Assistant's **MQTT** integration. Restart LedFx. Its lights and scenes then appear in Home
