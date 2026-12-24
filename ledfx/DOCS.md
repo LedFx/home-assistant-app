@@ -30,6 +30,18 @@ If you change or delete the connection on LedFx's page, this app leaves it as yo
 it. To get a new one, turn **Show lights and scenes in Home Assistant** off, restart the
 app, turn it on and restart it again.
 
+## Who gets in
+
+LedFx has no login of its own. Its page opens only inside Home Assistant, and only for
+administrators. So everything that guards Home Assistant guards LedFx too: the login and
+its second factor, HTTPS, and Home Assistant Link (before: Nabu Casa's remote access) with
+the client certificates that you can require there. From your network there is no other
+way in, unless you open the port below. On the same computer, other apps that use its
+network, as Music Assistant does, can reach LedFx too.
+
+We tried this with Home Assistant's own HTTPS and required client certificates. Link itself
+needs a subscription, and we haven't tried that.
+
 ## Options
 
 - **Show lights and scenes in Home Assistant**: see above.
@@ -44,8 +56,9 @@ integration or a script that talks to LedFx directly does:
    ports**.
 2. Type `8888`, save, and restart the app.
 
-LedFx is then at `http://<address of Home Assistant>:8888`. It has no login: **everybody
-in your network can use it.** To close it again, empty the field.
+LedFx is then at `http://<address of Home Assistant>:8888`. **This port has no login, and
+neither Home Assistant's nor Link's protection covers it: everybody in your network can use
+LedFx through it.** To close it again, empty the field and restart the app.
 
 ## Settings and backups
 

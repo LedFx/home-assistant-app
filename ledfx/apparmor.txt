@@ -20,6 +20,7 @@ profile ledfx flags=(attach_disconnected,mediate_deleted) {
   /sbin/docker-init ix,
   /{,usr/}{,s}bin/** ix,
   /usr/local/bin/** ix,
+  /app/ r,
   /app/** rmix,
   /usr/** rm,
   /lib{,64}/** rm,

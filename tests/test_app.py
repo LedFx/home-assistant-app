@@ -426,6 +426,15 @@ def test_the_settings_of_an_older_app_work_when_copied(network: None) -> None:
     assert [i["config"]["ip_address"] for i in of_home_assistant()] == ["192.0.2.8"]
 
 
+def test_it_writes_nothing_that_apparmor_would_refuse(network: None) -> None:
+    """Home Assistant's log would get a line for each try, and it looks every minute
+    whether the app is healthy."""
+    start_app()
+    docker("exec", "app", "python", "/app/home_assistant.py", "--is-healthy")
+    changed = [line.split(maxsplit=1)[1] for line in docker("diff", "app").splitlines()]
+    assert [path for path in changed if path.startswith(("/usr/local/", "/app/"))] == []
+
+
 def test_it_is_healthy_and_stops_in_time(network: None) -> None:
     start_app()
     docker("exec", "app", "python", "/app/home_assistant.py", "--is-healthy")
