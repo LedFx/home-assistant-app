@@ -29,8 +29,7 @@ jobs:
         with:
           persist-credentials: false
       - run: pipx run pytest tests/test_look.py
-      # LedFx's main, until LedFx 3.0.0 is out.
-      - run: docker build --build-arg LEDFX_VERSION=edge -t ledfx-app:test ledfx
+      - run: docker build -t ledfx-app:test ledfx
       - run: pipx run pytest tests
         env:
           APP_IMAGE: ledfx-app:test
