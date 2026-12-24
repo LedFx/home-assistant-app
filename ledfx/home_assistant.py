@@ -5,6 +5,7 @@ import asyncio
 import json
 import logging
 import os
+import platform
 import signal
 import sys
 import urllib.request
@@ -27,6 +28,9 @@ NGINX_CONFIG = Path("/tmp/nginx.conf")
 # number that other programs don't use.
 INNER_PORT = 28888
 LOG_OPTIONS = {"warning": [], "info": ["-v"], "debug": ["-vv"]}
+
+# What NumPy in LedFx needs of an Intel or AMD processor (x86-64-v2).
+PROCESSOR_HAS = {"cx16", "lahf_lm", "pni", "popcnt", "sse4_1", "sse4_2", "ssse3"}
 
 START_LIMIT_S = 120
 # Music Assistant can start later than this app, when the computer starts.
@@ -301,6 +305,15 @@ async def run() -> int:
     return ledfx_ends.result()
 
 
+def processor_is_new_enough() -> bool:
+    """A virtual machine can show an older processor than the computer has."""
+    if platform.machine() != "x86_64":
+        return True
+    shown = Path("/proc/cpuinfo").read_text().splitlines()
+    flags = next(line for line in shown if line.startswith("flags"))
+    return PROCESSOR_HAS <= set(flags.split())
+
+
 def is_healthy() -> bool:
     address = Path(os.environ["LEDFX_HTTP_ADDRESS_FILE"]).read_text()
     with urllib.request.urlopen(f"http://{address}/api/info", timeout=8) as answer:
@@ -311,4 +324,11 @@ if __name__ == "__main__":
     if "--is-healthy" in sys.argv:
         sys.exit(not is_healthy())
     logging.basicConfig(format="[%(levelname)-8s] %(name)-30s : %(message)s")
+    if not processor_is_new_enough():
+        _LOGGER.error(
+            "LedFx needs a newer processor than this computer shows. In a virtual"
+            ' machine, set the type of the processor to "host" (Proxmox: Hardware >'
+            " Processors > Type), shut the machine down and start it again."
+        )
+        sys.exit(1)
     sys.exit(asyncio.run(run()))
