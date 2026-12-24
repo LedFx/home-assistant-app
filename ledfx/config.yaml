@@ -18,8 +18,8 @@ host_network: true
 ingress: true
 ingress_port: 0 # Home Assistant picks a free one, and tells home_assistant.py.
 # For phone apps and the like. People type a number under "Network" on the app's page;
-# without one, only Home Assistant reaches LedFx. home_assistant.py opens it: with
-# host_network Home Assistant only keeps the number.
+# without one, nothing from outside the computer reaches LedFx without Home Assistant.
+# home_assistant.py opens it: with host_network Home Assistant only keeps the number.
 ports:
   8888/tcp: null
 panel_icon: mdi:led-strip-variant
@@ -27,6 +27,8 @@ panel_title: LedFx
 audio: true
 services:
   - mqtt:want
+discovery:
+  - ledfx # its integration in Home Assistant
 # home_assistant.py asks the Supervisor over its socket: no token for the app.
 supervisor_api_tcp: false
 map:
