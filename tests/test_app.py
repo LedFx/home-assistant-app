@@ -6,6 +6,7 @@ them share one network, here one without a way out, and have an address each.
     APP_IMAGE=ledfx-app:test uvx pytest tests
 """
 
+import base64
 import json
 import os
 import re
@@ -70,9 +71,9 @@ def eventually[T](look: Callable[[], T], seconds: float = 60) -> T:
 
 ASK = """
 import http.client, json, sys, urllib.parse
-source, method, url, host, origin, body = sys.argv[1:]
+source, method, url, host, origin, body, more = sys.argv[1:]
 url = urllib.parse.urlsplit(url)
-headers = {"Content-Type": "application/json", "Host": host or url.netloc}
+headers = {"Content-Type": "application/json", "Host": host or url.netloc, **json.loads(more)}
 if origin: headers["Origin"] = origin
 connection = http.client.HTTPConnection(url.netloc, timeout=20, source_address=(source, 0))
 try:
@@ -80,7 +81,8 @@ try:
 except ConnectionRefusedError:
     print(0); sys.exit()
 answer = connection.getresponse()
-print(answer.status); print(answer.read().decode())
+print(answer.status)
+if answer.status != 101: print(answer.read().decode())
 """
 
 
@@ -92,10 +94,12 @@ def request(
     host: str = "",
     origin: str = "",
     body: object = None,
+    headers: dict[str, str] | None = None,
 ) -> tuple[int, str]:
     """The status and the text of the answer, or 0 when nobody listens there."""
     text = "" if body is None else json.dumps(body)
-    ask = ("python", "-c", ASK, source, method, url, host, origin, text)
+    more = json.dumps(headers or {})
+    ask = ("python", "-c", ASK, source, method, url, host, origin, text, more)
     status, _, answer = docker("exec", "supervisor", *ask).partition("\n")
     return int(status), answer
 
@@ -268,6 +272,32 @@ def test_only_home_assistant_reaches_ledfx(network: None) -> None:
     assert request(SUPERVISOR, "GET", f"http://{NEIGHBOUR}:62001/api/info")[0] == 0
     for port in (8888, 28888):
         assert request(NEIGHBOUR, "GET", f"http://{APP}:{port}/api/info")[0] == 0
+
+
+def announced(port: int) -> bool:
+    """Whether Home Assistant hears that LedFx is at this port, for its integration."""
+    seen = json.loads(docker("exec", "supervisor", "cat", "/state/discovery.json"))
+    return seen == {"service": "ledfx", "config": {"host": "127.0.0.1", "port": port}}
+
+
+def test_it_tells_the_integration_where_ledfx_is(network: None) -> None:
+    """Home Assistant uses the network of the computer, as the app does."""
+    websocket = {
+        "Connection": "Upgrade",
+        "Upgrade": "websocket",
+        "Sec-WebSocket-Version": "13",
+        "Sec-WebSocket-Key": base64.b64encode(os.urandom(16)).decode(),
+    }
+    for open_port, port in ((None, 28888), (8899, 8899), (None, 28888)):
+        start_app(open_port=open_port)
+        eventually(lambda port=port: announced(port))
+        for path, headers, status in (
+            ("/api/v2/system", None, 200),
+            ("/api/v2/websocket", websocket, 101),
+        ):
+            url = f"http://127.0.0.1:{port}{path}"
+            seen = request("127.0.0.1", "GET", url, headers=headers)[0]
+            assert (path, seen) == (path, status)
 
 
 def test_a_page_of_another_site_changes_nothing(network: None) -> None:

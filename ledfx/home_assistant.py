@@ -85,7 +85,7 @@ class Supervisor:
         self._socket = os.getenv("SUPERVISOR_SOCKET", "")
         self._token = os.getenv("SUPERVISOR_TOKEN", "")
 
-    async def get(self, path: str) -> Json:
+    async def ask(self, method: str, path: str, body: Json | None = None) -> Json:
         if Path(self._socket).is_socket():
             session = aiohttp.ClientSession(
                 connector=aiohttp.UnixConnector(self._socket)
@@ -94,7 +94,8 @@ class Supervisor:
             session = aiohttp.ClientSession(
                 headers={"Authorization": f"Bearer {self._token}"}
             )
-        async with session, session.get(f"http://supervisor{path}") as response:
+        url = f"http://supervisor{path}"
+        async with session, session.request(method, url, json=body) as response:
             answer = await response.json()
         if answer["result"] != "ok":
             raise Refused(answer.get("message", path))
@@ -134,6 +135,13 @@ class LedFx:
             await asyncio.sleep(0.5)
             job = await self.ask("GET", f"/jobs/{job['id']}")
         return job["result"] or []
+
+
+async def announce_ledfx(supervisor: Supervisor, port: int) -> None:
+    """Home Assistant then offers LedFx's integration, if somebody installed it. It
+    uses the network of the computer, as this app does."""
+    message = {"service": "ledfx", "config": {"host": "127.0.0.1", "port": port}}
+    await supervisor.ask("POST", "/discovery", message)
 
 
 async def leave_updates_to_home_assistant(ledfx: LedFx, memory: Memory) -> None:
@@ -200,7 +208,7 @@ async def show_the_lights_in_home_assistant(
         memory.save()
         return
     try:
-        broker = await supervisor.get("/services/mqtt")
+        broker = await supervisor.ask("GET", "/services/mqtt")
     except Refused as no_broker:
         _LOGGER.info("No MQTT broker from Home Assistant: %s", no_broker)
         return
@@ -241,6 +249,7 @@ async def set_up(supervisor: Supervisor, options: Json, port: int) -> None:
         await ledfx.wait_until_it_answers()
         memory = Memory.load()
         for step in (
+            announce_ledfx(supervisor, port),
             leave_updates_to_home_assistant(ledfx, memory),
             show_the_lights_in_home_assistant(
                 supervisor, ledfx, memory, options["lights_in_home_assistant"]
@@ -257,7 +266,7 @@ async def set_up(supervisor: Supervisor, options: Json, port: int) -> None:
 async def run() -> int:
     options = json.loads(OPTIONS_FILE.read_text())
     supervisor = Supervisor()
-    app = await supervisor.get("/addons/self/info")
+    app = await supervisor.ask("GET", "/addons/self/info")
     open_port = app["network"]["8888/tcp"]  # None, or what somebody typed there
     port = open_port or INNER_PORT
     # LedFx's image has a sound server of its own; here it is Home Assistant's.
