@@ -13,7 +13,9 @@ repository has the app (add-on) that runs it in Home Assistant.
 3. Install **LedFx**, start it, and turn on **Show in sidebar**.
 
 It needs Home Assistant OS on a 64-bit computer (Intel, AMD or ARM, such as a
-Raspberry Pi 4 or 5). [What it does and how to use it](ledfx/DOCS.md)
+Raspberry Pi 4 or 5). In a virtual machine on Intel or AMD, set the type of the processor
+to `host` (in Proxmox: **Hardware > Processors > Type**): LedFx doesn't start on the old
+one that some show, such as `kvm64`. [What it does and how to use it](ledfx/DOCS.md)
 
 ## Working on it
 

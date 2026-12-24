@@ -102,6 +102,11 @@ Phone apps and integrations that used the old app's port 8888 need it here too: 
 - **The app doesn't start:** look at its **Log** tab. "Failed to create HTTP server at
   port 8888" means that another program, often another LedFx, has that port: stop it, or
   type another number under **Network**.
+- **The log says "LedFx needs a newer processor":** your virtual machine shows Home
+  Assistant an older processor than the computer has. Set its type to `host`, in Proxmox
+  under **Hardware > Processors > Type**. Then shut the virtual machine down and start it
+  again: a restart from Home Assistant isn't enough. Without a virtual machine, the
+  computer is too old for LedFx.
 - **No lights are found:** they have to be in the same network as Home Assistant.
 - **The effects don't move with the music:** look at what LedFx hears on its **Audio**
   page.

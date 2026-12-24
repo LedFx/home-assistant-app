@@ -8,6 +8,7 @@ them share one network, here one without a way out, and have an address each.
 
 import json
 import os
+import platform
 import re
 import subprocess
 import time
@@ -292,6 +293,27 @@ def test_an_open_port_has_the_check_of_the_name(network: None) -> None:
     url = f"http://{APP}:8899/api/info"
     assert request(NEIGHBOUR, "GET", url)[0] == 200
     assert request(NEIGHBOUR, "GET", url, host=ELSEWHERE)[0] == 403
+
+
+@pytest.mark.skipif(platform.machine() != "x86_64", reason="only Intel and AMD")
+def test_it_says_what_to_do_about_an_old_processor(tmp_path: Path) -> None:
+    """Proxmox shows this one to a virtual machine without a type of processor."""
+    shown = tmp_path / "cpuinfo"
+    shown.write_text(
+        "model name\t: Common KVM processor\n"
+        "flags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 "
+        "clflush mmx fxsr sse sse2 ht syscall nx lm rep_good nopl pni cx16 x2apic hypervisor "
+        "lahf_lm cmp_legacy 3dnowprefetch vmmcall\n"
+    )
+    seen = subprocess.run(
+        ["docker", "run", "--rm", "-v", f"{shown}:/proc/cpuinfo:ro", IMAGE],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    [line] = seen.stderr.splitlines()
+    assert "newer processor" in line and "Hardware > Processors > Type" in line
+    assert seen.returncode == 1
 
 
 def test_it_ends_when_nobody_can_see_its_page(network: None) -> None:
