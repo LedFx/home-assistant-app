@@ -13,8 +13,9 @@ and finds one Music Assistant, LedFx takes its sound from there. In Music Assist
 LedFx is a player with the name "LedFx": play to it, or group it with your speakers. If
 Music Assistant asks whether to trust the new player, say yes.
 
-If you have more than one, or installed Music Assistant later, add it yourself on LedFx's
-**Audio** page: LedFx finds it there.
+If you installed Music Assistant later, restart this app. It then looks again, unless you
+chose another sound in LedFx. If you have more than one, add yours on LedFx's **Audio**
+page: LedFx finds it there.
 
 **With a sound card or a microphone** on the computer that runs Home Assistant, choose the
 input under **Audio** on this app's **Configuration** tab. Then choose **default** on
@@ -22,9 +23,34 @@ LedFx's **Audio** page.
 
 ## Lights and scenes in Home Assistant
 
-Install an MQTT broker, such as the **Mosquitto broker** app, and set up Home Assistant's
-**MQTT** integration. Restart LedFx. Its lights and scenes then appear in Home Assistant,
-and you type nothing.
+There are two ways. LedFx connects itself in both: you type no address and no password.
+
+**With LedFx's own integration.** It needs Home Assistant 2026.11 or newer, and no broker. It
+ends the connection through MQTT, so that no light is there twice.
+
+1. Open [the integration](https://github.com/LedFx/home-assistant-integration) in the
+   Marketplace of your Home Assistant:
+
+   [![Open LedFx's integration on My Home Assistant](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=LedFx&repository=home-assistant-integration&category=integration)
+
+   If your Marketplace doesn't know it yet, it asks you to connect a GitHub account. Then
+   open the link again, and add it.
+2. Select **Install**. The setup opens by itself.
+3. Choose **Use the app** and confirm.
+
+If you closed the setup, open **Settings > Devices & services**, select **Add integration**
+and choose **LedFx**.
+
+**With MQTT.** Install an MQTT broker, such as the **Mosquitto broker** app, and set up Home
+Assistant's **MQTT** integration. Restart LedFx. Its lights and scenes then appear in Home
+Assistant.
+
+To go back from the integration to MQTT, delete **LedFx** under **Settings > Devices &
+services**. Then get a new connection as below.
+
+Before you uninstall this app, delete **LedFx** under **Settings > Devices & services**, or
+with MQTT turn **Show lights and scenes in Home Assistant** off and restart the app. Its
+lights stay in Home Assistant otherwise.
 
 If you change or delete the connection on LedFx's page, this app leaves it as you made
 it. To get a new one, turn **Show lights and scenes in Home Assistant** off, restart the

@@ -29,9 +29,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: pipx run pytest tests/test_look.py
-      # LedFx's main, until LedFx 3.0.0 is out.
-      - run: docker build --build-arg LEDFX_VERSION=edge -t ledfx-app:test ledfx
+      - run: pipx run pytest tests/test_look.py tests/test_set_version.py
+      - run: docker build -t ledfx-app:test ledfx
       - run: pipx run pytest tests
         env:
           APP_IMAGE: ledfx-app:test

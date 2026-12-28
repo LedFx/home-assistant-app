@@ -1,6 +1,7 @@
 # Brings a new LedFx to Home Assistant. Four times a day it looks whether LedFx has a
 # newer release than the app; "Run workflow" does it at once. With a version it
-# publishes the app as it is: its first version (3.0.0), or a change to it (3.0.0.1).
+# publishes the app as it is: its first version, or a change to it (3.0.0.1). A candidate
+# of LedFx (3.0.0rc1) comes only that way, and goes to everybody who has the app.
 # Home Assistant offers an update as soon as config.yaml on main has the new version, so
 # that is written last: after the tests, and once the image can be downloaded.
 name: Release
@@ -11,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version of the app, such as 3.0.0.1. Empty takes LedFx's newest
+        description: Version of the app, such as 3.0.0.1 or 3.0.0rc1. Empty takes LedFx's newest
         type: string
 
 permissions:

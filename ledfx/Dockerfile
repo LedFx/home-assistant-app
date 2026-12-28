@@ -1,6 +1,6 @@
 # LedFx's own image, and nginx between Home Assistant and LedFx.
 ARG LEDFX_IMAGE=ghcr.io/ledfx/ledfx
-ARG LEDFX_VERSION=3.0.0
+ARG LEDFX_VERSION=3.0.0rc1
 FROM ${LEDFX_IMAGE}:${LEDFX_VERSION}
 
 # The settings folder belongs to root in Home Assistant.

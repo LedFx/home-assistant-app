@@ -3,6 +3,7 @@
 It answers over the socket that apps get, and over TCP to those with the token.
 /state/mqtt.json holds what the service "mqtt" has; without it there is none.
 /state/port holds the port that somebody opened on the app's page; empty is none.
+/state/discovery.json gets what the app announces to Home Assistant.
 """
 
 import asyncio
@@ -19,6 +20,7 @@ TOKEN = "token-of-the-test"
 SOCKET = Path("/run/supervisor/api/supervisor.sock")
 MQTT = Path("/state/mqtt.json")
 PORT = Path("/state/port")
+DISCOVERY = Path("/state/discovery.json")
 
 
 @web.middleware
@@ -48,10 +50,16 @@ async def mqtt(_request: web.Request) -> web.Response:
     return web.json_response({"result": "ok", "data": json.loads(MQTT.read_text())})
 
 
+async def discovery(request: web.Request) -> web.Response:
+    DISCOVERY.write_text(await request.text())
+    return web.json_response({"result": "ok", "data": {"uuid": "1"}})
+
+
 async def main() -> None:
     supervisor = web.Application(middlewares=[only_with_the_token])
     supervisor.router.add_get("/addons/self/info", info)
     supervisor.router.add_get("/services/mqtt", mqtt)
+    supervisor.router.add_post("/discovery", discovery)
     runner = web.AppRunner(supervisor)
     await runner.setup()
     await web.TCPSite(runner, ADDRESS, 80).start()

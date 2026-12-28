@@ -2,11 +2,13 @@
 
     look.py LEDFX_TAG [APP_VERSION]
 
-LEDFX_TAG is LedFx's newest release. Without APP_VERSION only a LedFx newer than the
-one the app is made for counts. With an older one, or the same, there is nothing to do,
-and that is no error.
+LEDFX_TAG is LedFx's newest finished release. Without APP_VERSION only a LedFx newer than
+the one the app is made for counts. With an older one, or the same, there is nothing to
+do, and that is no error. A candidate such as 3.0.0rc1 is published only when APP_VERSION
+names it, and comes before 3.0.0.
 """
 
+import math
 import re
 import sys
 from pathlib import Path
@@ -14,19 +16,24 @@ from pathlib import Path
 DOCKERFILE = Path(__file__).parent.parent / "ledfx" / "Dockerfile"
 
 
-def numbers(version: str) -> tuple[int, ...]:
-    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
-        raise SystemExit(f"{version} is not a version of LedFx like 3.0.0")
-    return tuple(int(part) for part in version.split("."))
+def order(version: str) -> tuple[float, ...]:
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:rc(\d+))?", version)
+    if not match:
+        raise SystemExit(f"{version} is not a version of LedFx like 3.0.0 or 3.0.0rc1")
+    return tuple(math.inf if part is None else int(part) for part in match.groups())
 
 
 def look(newest: str, made_for: str, wanted: str) -> dict[str, str]:
-    if wanted and numbers(newest) < numbers(made_for):
-        raise SystemExit(f"The app needs LedFx {made_for}, and the newest is {newest}")
-    release = bool(wanted) or numbers(newest) > numbers(made_for)
+    candidate = re.match(r"\d+\.\d+\.\d+rc\d+", wanted)
+    ledfx = candidate[0] if candidate else newest
+    if wanted and order(ledfx) < order(made_for):
+        raise SystemExit(
+            f"{wanted} would have LedFx {ledfx}, and the app needs {made_for}"
+        )
+    release = bool(wanted) or ("rc" not in ledfx and order(ledfx) > order(made_for))
     return {
         "app": wanted or newest,
-        "ledfx": newest,
+        "ledfx": ledfx,
         "release": "true" if release else "false",
     }
 
