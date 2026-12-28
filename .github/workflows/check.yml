@@ -2,6 +2,8 @@ name: Check
 
 on:
   pull_request:
+  merge_group: # an entry of main's merge queue
+  # A release is pushed to main past the queue (release.yml): this run checks it.
   push:
     branches: [main]
   # A fault in an action can become known without a commit here.
