@@ -34,6 +34,10 @@ What AppArmor refuses the app shows only on Home Assistant OS, in the log of its
 journalctl _TRANSPORT=audit | grep 'apparmor="DENIED"'
 ```
 
+CI also runs the [checks that LedFx's repositories share](https://github.com/LedFx/.github#checks),
+such as zizmor's of the workflows. With [mise](https://mise.jdx.dev), `mise run check`
+runs them here.
+
 A new LedFx comes in by itself: see `.github/workflows/release.yml`.
 
 ## Licence
