@@ -38,7 +38,12 @@ CI also runs the [checks that LedFx's repositories share](https://github.com/Led
 such as zizmor's of the workflows. With [mise](https://mise.jdx.dev), `mise run check`
 runs them here.
 
-A new LedFx comes in by itself: see `.github/workflows/release.yml`.
+Pull requests go into main through a
+[merge queue](https://github.com/LedFx/.github/blob/main/docs/merge-queue.md):
+**Merge when ready** puts one in, and it is merged once the checks pass there too.
+
+A new LedFx comes in by itself: see `.github/workflows/release.yml`. A release pushes
+its version straight to main, past the queue.
 
 ## Licence
 
