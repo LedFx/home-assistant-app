@@ -90,7 +90,7 @@ jobs:
     needs: [look, build]
     runs-on: ubuntu-24.04
     permissions:
-      contents: write # writes the new version to main
+      contents: read # the new version is written with the app's token, below
       packages: write # joins the images of both architectures
     env:
       APP: ${{ needs.look.outputs.app }}
@@ -106,17 +106,31 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      # The token of the app ledfx-automation, not the workflow's: main's merge queue
+      # and required checks let only that app push past them. Made before the images
+      # are joined, so that a failure here leaves nothing half published.
+      - id: mint
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.AUTOMATION_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
+          permission-contents: write # the new version on main
       - run: >-
           docker buildx imagetools create -t "$IMAGE:$APP"
           "$IMAGE:$APP-amd64" "$IMAGE:$APP-aarch64"
       - name: Offer the update
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.mint.outputs.token }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
         run: |
           python3 .github/set_version.py "$APP" "$LEDFX"
           if git diff --quiet; then exit 0; fi # the first version is there already
-          git -c user.name="github-actions[bot]" \
-            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -am "LedFx $LEDFX in version $APP"
+          git commit -am "LedFx $LEDFX in version $APP"
           gh auth setup-git # git asks gh, which has the token of this step only
+          # The queue may have merged since the checkout: a refused push would leave
+          # the images public and the app without the update.
+          git pull --rebase
           git push
