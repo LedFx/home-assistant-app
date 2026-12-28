@@ -156,17 +156,31 @@ async def leave_updates_to_home_assistant(ledfx: LedFx, memory: Memory) -> None:
     memory.save()
 
 
-async def listen_to_music_assistant(ledfx: LedFx, memory: Memory) -> None:
+def _somebody_chose(sound: Json, card: str | None) -> bool:
+    """Whether the input of LedFx is a person's choice. Once an effect wants sound,
+    LedFx opens the system's input and keeps it as the choice by itself. card is what
+    somebody chose for this app in Home Assistant."""
+    if not sound["chosen_id"]:
+        return False
+    [chosen] = [i for i in sound["items"] if i["id"] == sound["chosen_id"]]
+    by_itself = chosen["kind"] == "system" and chosen["name"] == "default"
+    return not by_itself or bool(card) or sound["state"] == "running"
+
+
+async def listen_to_music_assistant(
+    ledfx: LedFx, memory: Memory, card: str | None
+) -> None:
     """Take the sound of the only Sendspin server there is, unless somebody chose
     a sound input. Music Assistant is such a server."""
-    if memory.sound_done:
+    # 3.0.0rc1 also set sound_done when LedFx had chosen by itself.
+    if memory.sound_done and memory.sound_added:
         return
     for search in range(SEARCHES):
         if search:
             await asyncio.sleep(BETWEEN_SEARCHES_S)
         found = await ledfx.find_sendspin_servers()
         sound = await ledfx.ask("GET", "/audio/devices")
-        if sound["chosen_id"]:
+        if _somebody_chose(sound, card):
             break
         if await ledfx.ask("GET", "/sendspin-servers"):
             if memory.sound_added:  # An earlier start got no further.
@@ -247,7 +261,9 @@ async def show_the_lights_in_home_assistant(
     _LOGGER.warning("LedFx has the new settings of Home Assistant's MQTT broker")
 
 
-async def set_up(supervisor: Supervisor, options: Json, port: int) -> None:
+async def set_up(
+    supervisor: Supervisor, options: Json, port: int, card: str | None
+) -> None:
     async with aiohttp.ClientSession() as session:
         ledfx = LedFx(session, port)
         await ledfx.wait_until_it_answers()
@@ -258,7 +274,7 @@ async def set_up(supervisor: Supervisor, options: Json, port: int) -> None:
             show_the_lights_in_home_assistant(
                 supervisor, ledfx, memory, options["lights_in_home_assistant"]
             ),
-            listen_to_music_assistant(ledfx, memory),
+            listen_to_music_assistant(ledfx, memory, card),
         ):
             try:
                 await step
@@ -299,7 +315,9 @@ async def run() -> int:
     loop = asyncio.get_running_loop()
     for number in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(number, process.send_signal, signal.SIGTERM)
-    setting_up = asyncio.create_task(set_up(supervisor, options, port))
+    setting_up = asyncio.create_task(
+        set_up(supervisor, options, port, app.get("audio_input"))
+    )
     ledfx_ends = asyncio.create_task(process.wait())
     nginx_ends = asyncio.create_task(nginx.wait())
     await asyncio.wait((ledfx_ends, nginx_ends), return_when=asyncio.FIRST_COMPLETED)

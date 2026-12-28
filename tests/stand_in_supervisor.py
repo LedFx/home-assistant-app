@@ -3,6 +3,7 @@
 It answers over the socket that apps get, and over TCP to those with the token.
 /state/mqtt.json holds what the service "mqtt" has; without it there is none.
 /state/port holds the port that somebody opened on the app's page; empty is none.
+/state/card holds the sound card that somebody chose there; empty is none.
 /state/discovery.json gets what the app announces to Home Assistant.
 """
 
@@ -20,6 +21,7 @@ TOKEN = "token-of-the-test"
 SOCKET = Path("/run/supervisor/api/supervisor.sock")
 MQTT = Path("/state/mqtt.json")
 PORT = Path("/state/port")
+CARD = Path("/state/card")
 DISCOVERY = Path("/state/discovery.json")
 
 
@@ -39,6 +41,7 @@ async def info(_request: web.Request) -> web.Response:
         "ip_address": APP,
         "ingress_port": INGRESS_PORT,
         "network": {"8888/tcp": int(opened) if opened else None},
+        "audio_input": CARD.read_text() or None,
     }
     return web.json_response({"result": "ok", "data": data})
 

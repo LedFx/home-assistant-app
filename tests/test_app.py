@@ -186,6 +186,7 @@ def start_app(
     config: object = None,
     ledfx_is: str | None = None,
     open_port: int | None = None,
+    card: str = "",
     **options: object,
 ) -> None:
     given = {
@@ -196,6 +197,7 @@ def start_app(
     docker("stop", "-t", "30", "app", check=False)  # as Home Assistant does
     docker("rm", "-f", "-v", "app", check=False)
     put_file("supervisor", "/state/port", str(open_port or ""))
+    put_file("supervisor", "/state/card", card)
     volumes = ("-v", "app-data:/data", "-v", "app-config:/config")
     files = {"/data/options.json": given}
     if config is not None:
@@ -436,11 +438,11 @@ def test_a_server_that_somebody_added_is_not_chosen_for_them(network: None) -> N
     assert ledfx("GET", "/audio/devices")["chosen_id"] is None
 
 
-def test_it_hears_the_sound_card_of_home_assistant(network: None) -> None:
-    """Its sound server runs in another container. Here it has a tone for a sound card."""
+def start_sound(source: str) -> None:
+    """Home Assistant's sound server runs in another container."""
     server = (
         "HOME=/root exec pulseaudio -n --daemonize=no --exit-idle-time=-1 "
-        "--disable-shm=yes --load=module-sine-source "
+        f"--disable-shm=yes --load=module-{source}-source "
         "--load='module-native-protocol-unix auth-anonymous=1 "
         "socket=/run/audio/pulse.sock'"
     )
@@ -448,16 +450,59 @@ def test_it_hears_the_sound_card_of_home_assistant(network: None) -> None:
         *("run", "-d", "--name", "sound", *IN_THE_NETWORK, "--user", "0"),
         *("-v", "sound-run:/run/audio", "--entrypoint", "sh", STAND_INS, "-c", server),
     )
-    start_app()
-    inputs = ledfx("GET", "/audio/devices")["items"]
-    [default] = [i for i in inputs if i["kind"] == "system" and i["name"] == "default"]
-    ledfx("PATCH", "/config", {"audio": {"audio_device_id": default["id"]}})
+
+
+def run_an_effect_that_hears_sound() -> None:
     strip = {"type": "dummy", "config": {"name": "Strip", "pixel_count": 30}}
     ledfx("POST", "/devices", strip)
     [light] = ledfx("GET", "/virtuals")
     effect = {"type": "energy", "config": {}}
     ledfx("PUT", f"/virtuals/{light['id']}/effect", effect)
+
+
+def chosen_sound() -> list[str]:
+    sound = ledfx("GET", "/audio/devices")
+    return [i["kind"] for i in sound["items"] if i["id"] == sound["chosen_id"]]
+
+
+def test_it_hears_the_sound_card_of_home_assistant(network: None) -> None:
+    start_sound("sine")  # a tone
+    start_app()
+    inputs = ledfx("GET", "/audio/devices")["items"]
+    [default] = [i for i in inputs if i["kind"] == "system" and i["name"] == "default"]
+    ledfx("PATCH", "/config", {"audio": {"audio_device_id": default["id"]}})
+    run_an_effect_that_hears_sound()
     eventually(lambda: ledfx("GET", "/audio/devices")["state"] == "running")
+
+
+def test_music_assistant_can_come_after_an_effect_that_hears_sound(
+    network: None,
+) -> None:
+    """By then LedFx has chosen the system's input by itself. Nobody else has."""
+    start_sound("null")  # silence
+    start_app()
+    run_an_effect_that_hears_sound()
+    eventually(lambda: chosen_sound() == ["system"])
+    start_app()  # rc1 took that for somebody's choice here, and never looked again
+    start_python("music", "stand_in_music_assistant.py", MUSIC, "Music Assistant")
+    start_app()
+    eventually(lambda: chosen_sound() == ["sendspin"], 30)
+
+
+@pytest.mark.parametrize(("source", "card"), [("sine", ""), ("null", "a card")])
+def test_a_sound_card_that_somebody_uses_stays(
+    network: None, source: str, card: str
+) -> None:
+    """LedFx hears something there, or somebody chose it on the app's page."""
+    start_sound(source)
+    start_app(card=card)
+    run_an_effect_that_hears_sound()
+    eventually(lambda: chosen_sound() == ["system"])
+    start_python("music", "stand_in_music_assistant.py", MUSIC, "Music Assistant")
+    start_app(card=card)
+    eventually(lambda: memory()["sound_done"])
+    assert chosen_sound() == ["system"]
+    assert ledfx("GET", "/sendspin-servers") == []
 
 
 def test_settings_from_another_ledfx_can_be_imported_on_the_page(network: None) -> None:
