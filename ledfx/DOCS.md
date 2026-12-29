@@ -13,8 +13,9 @@ and finds one Music Assistant, LedFx takes its sound from there. In Music Assist
 LedFx is a player with the name "LedFx": play to it, or group it with your speakers. If
 Music Assistant asks whether to trust the new player, say yes.
 
-If you installed Music Assistant later, restart this app. It then looks again, unless you
-chose another sound in LedFx. If you have more than one, add yours on LedFx's **Audio**
+If you installed Music Assistant later, restart this app. It then looks again, and takes
+the sound from there after a minute, unless you chose another sound in LedFx or LedFx
+hears something in that time. If you have more than one, add yours on LedFx's **Audio**
 page: LedFx finds it there.
 
 **With a sound card or a microphone** on the computer that runs Home Assistant, choose the

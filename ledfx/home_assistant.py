@@ -36,6 +36,8 @@ START_LIMIT_S = 120
 # Music Assistant can start later than this app, when the computer starts.
 SEARCHES = 10
 BETWEEN_SEARCHES_S = float(os.getenv("BETWEEN_SEARCHES_S", "30"))
+# LedFx needs some seconds to open a sound card after a start, and music has pauses.
+SOUND_WITHIN_S = float(os.getenv("SOUND_WITHIN_S", "60"))
 
 Json = dict[str, Any]
 
@@ -167,6 +169,20 @@ def _somebody_chose(sound: Json, card: str | None) -> bool:
     return not by_itself or bool(card) or sound["state"] == "running"
 
 
+async def _somebody_uses(ledfx: LedFx, card: str | None) -> bool:
+    """Whether the input of LedFx is a person's choice, or hears a sound soon."""
+    end = asyncio.get_running_loop().time() + SOUND_WITHIN_S
+    while asyncio.get_running_loop().time() < end:
+        sound = await ledfx.ask("GET", "/audio/devices")
+        if _somebody_chose(sound, card):
+            return True
+        if not sound["chosen_id"]:
+            return False
+        # LedFx says "running" up to a second after the last sound.
+        await asyncio.sleep(0.5)
+    return False
+
+
 async def listen_to_music_assistant(
     ledfx: LedFx, memory: Memory, card: str | None
 ) -> None:
@@ -183,7 +199,8 @@ async def listen_to_music_assistant(
         if _somebody_chose(sound, card):
             break
         if await ledfx.ask("GET", "/sendspin-servers"):
-            if memory.sound_added:  # An earlier start got no further.
+            # An earlier start got no further.
+            if memory.sound_added and not await _somebody_uses(ledfx, card):
                 await _choose_the_server(ledfx)
             break
         if memory.sound_added:
@@ -192,6 +209,8 @@ async def listen_to_music_assistant(
             _LOGGER.warning("Several Sendspin servers: choose one on LedFx's page")
             return
         if found:
+            if await _somebody_uses(ledfx, card):
+                break
             server = {k: found[0][k] for k in ("name", "server_url")}
             await ledfx.ask("POST", "/sendspin-servers", server)
             memory.sound_added = True
