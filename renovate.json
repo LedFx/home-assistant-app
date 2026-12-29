@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["local>LedFx/renovate-config"],
+  "packageRules": [
+    {
+      "description": "The release workflow brings a new LedFx, with a new version of the app.",
+      "matchPackageNames": ["ghcr.io/ledfx/ledfx"],
+      "enabled": false
+    }
+  ]
+}
