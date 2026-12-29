@@ -46,9 +46,9 @@ What AppArmor refuses the app shows only on Home Assistant OS, in the log of its
 journalctl _TRANSPORT=audit | grep 'apparmor="DENIED"'
 ```
 
-CI also runs the [checks that LedFx's repositories share](https://github.com/LedFx/.github#checks),
-such as zizmor's of the workflows. With [mise](https://mise.jdx.dev), `mise run check`
-runs them here.
+`check` runs the [checks that LedFx's repositories share](https://github.com/LedFx/.github#checks),
+and Pyrefly. Each night `nightly.yml` runs the tests with LedFx's `main`, unless nothing has
+changed since the last green night.
 
 Pull requests go into main through a
 [merge queue](https://github.com/LedFx/.github/blob/main/docs/merge-queue.md):
