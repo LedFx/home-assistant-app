@@ -83,7 +83,8 @@ jobs:
       - run: >-
           docker build --provenance=false -t "$IMAGE:$APP-$ARCH"
           --build-arg BUILD_VERSION="$APP" --build-arg BUILD_ARCH="$ARCH" ledfx
-      - run: APP_IMAGE="$IMAGE:$APP-$ARCH" pipx run pytest tests
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: APP_IMAGE="$IMAGE:$APP-$ARCH" uv run --locked pytest
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io

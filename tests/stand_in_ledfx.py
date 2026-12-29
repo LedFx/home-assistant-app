@@ -17,7 +17,7 @@ async def answer(request: web.Request) -> web.Response:
     print("asked:", asked, flush=True)
     if asked == "POST /sendspin-servers":
         SERVERS.append(await request.json())
-    answers = {
+    answers: dict[str, object] = {
         "GET /integrations": [],
         "PATCH /config": {},
         "POST /discovery/sendspin": {

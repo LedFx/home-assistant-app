@@ -2,15 +2,12 @@
 
 import re
 import shutil
-import sys
 from pathlib import Path
 
 import pytest
+import set_version
 
 ROOT = Path(__file__).parent.parent
-sys.path.insert(0, str(ROOT / ".github"))
-
-import set_version  # noqa: E402
 
 
 @pytest.fixture
@@ -23,9 +20,11 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def versions(app: Path) -> tuple[str, str]:
-    [of_app] = re.findall(r'^version: "(.+)"$', (app / "config.yaml").read_text(), re.M)
+    [of_app] = re.findall(
+        r'^version: "(.+)"$', (app / "config.yaml").read_text(), re.MULTILINE
+    )
     dockerfile = (app / "Dockerfile").read_text()
-    [of_ledfx] = re.findall(r"^ARG LEDFX_VERSION=(.+)$", dockerfile, re.M)
+    [of_ledfx] = re.findall(r"^ARG LEDFX_VERSION=(.+)$", dockerfile, re.MULTILINE)
     return of_app, of_ledfx
 
 
@@ -47,7 +46,9 @@ def test_a_version_goes_into_the_app(app: Path, of_app: str, of_ledfx: str) -> N
 def test_the_finished_version_comes_above_its_candidate(app: Path) -> None:
     set_version.main("3.0.0rc1", "3.0.0rc1")
     set_version.main("3.0.0", "3.0.0")
-    headings = re.findall(r"^## (.+)$", (app / "CHANGELOG.md").read_text(), re.M)
+    headings = re.findall(
+        r"^## (.+)$", (app / "CHANGELOG.md").read_text(), re.MULTILINE
+    )
     assert headings[:2] == ["3.0.0", "3.0.0rc1"]
 
 

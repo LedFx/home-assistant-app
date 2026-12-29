@@ -3,6 +3,9 @@ name: Test
 on:
   pull_request:
   merge_group: # an entry of main's merge queue
+  schedule:
+    - cron: "47 4 * * *" # LedFx changes without us
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -35,8 +38,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: pipx run pytest tests/test_look.py tests/test_set_version.py
-      - run: docker build -t ledfx-app:test ledfx
-      - run: pipx run pytest tests
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # At night on LedFx's main: what breaks the app then shows before LedFx's release.
+      - run: docker build -t ledfx-app:test ${EDGE:+--build-arg LEDFX_VERSION=edge} ledfx
+        env:
+          EDGE: ${{ github.event_name == 'schedule' && '1' || '' }}
+      - run: uv run --locked pytest
         env:
           APP_IMAGE: ledfx-app:test
