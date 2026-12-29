@@ -224,7 +224,8 @@ def start_app(
     docker(
         *("run", "-d", "--name", "app", *IN_THE_NETWORK, "--init", *volumes, *way),
         *("--cap-drop=ALL", *rights, *sound),
-        *("-v", "supervisor-run:/run/supervisor", "-e", "BETWEEN_SEARCHES_S=1", IMAGE),
+        *("-v", "supervisor-run:/run/supervisor", "-e", "BETWEEN_SEARCHES_S=1"),
+        *("-e", "SOUND_WITHIN_S=20", IMAGE),
     )
     eventually(lambda: ledfx("GET", "/integrations") is not None, 60)
 
@@ -486,7 +487,7 @@ def test_music_assistant_can_come_after_an_effect_that_hears_sound(
     start_app()  # rc1 took that for somebody's choice here, and never looked again
     start_python("music", "stand_in_music_assistant.py", MUSIC, "Music Assistant")
     start_app()
-    eventually(lambda: chosen_sound() == ["sendspin"], 30)
+    eventually(lambda: chosen_sound() == ["sendspin"])
 
 
 @pytest.mark.parametrize(("source", "card"), [("sine", ""), ("null", "a card")])
@@ -501,6 +502,28 @@ def test_a_sound_card_that_somebody_uses_stays(
     start_python("music", "stand_in_music_assistant.py", MUSIC, "Music Assistant")
     start_app(card=card)
     eventually(lambda: memory()["sound_done"])
+    assert chosen_sound() == ["system"]
+    assert ledfx("GET", "/sendspin-servers") == []
+
+
+def test_a_sound_card_that_plays_only_later_stays(network: None) -> None:
+    """LedFx is still opening it, or the music pauses, while the app looks."""
+
+    def mute(off_or_on: str) -> None:
+        sound = ("pactl", "-s", "unix:/run/audio/pulse.sock")
+        docker("exec", "sound", *sound, "set-source-mute", "sine_input", off_or_on)
+
+    start_sound("sine")
+    start_app()
+    run_an_effect_that_hears_sound()
+    eventually(lambda: chosen_sound() == ["system"])
+    mute("1")
+    start_python("music", "stand_in_music_assistant.py", MUSIC, "Music Assistant")
+    start_app()
+    eventually(lambda: ledfx("GET", "/audio/devices")["state"] == "silent")
+    time.sleep(6)  # the app has found Music Assistant
+    mute("0")
+    eventually(lambda: memory()["sound_done"], 30)
     assert chosen_sound() == ["system"]
     assert ledfx("GET", "/sendspin-servers") == []
 
