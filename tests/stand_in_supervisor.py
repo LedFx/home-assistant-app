@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 
 from aiohttp import web
+from aiohttp.typedefs import Handler
 from ingress_proxy import ingress
 
 ADDRESS = "172.30.32.2"
@@ -26,8 +27,10 @@ DISCOVERY = Path("/state/discovery.json")
 
 
 @web.middleware
-async def only_with_the_token(request: web.Request, handler) -> web.StreamResponse:
-    over_tcp = request.transport.get_extra_info("peername")
+async def only_with_the_token(
+    request: web.Request, handler: Handler
+) -> web.StreamResponse:
+    over_tcp = request.transport and request.transport.get_extra_info("peername")
     if over_tcp and request.headers.get("Authorization") != f"Bearer {TOKEN}":
         return web.json_response(
             {"result": "error", "message": "forbidden"}, status=403

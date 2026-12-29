@@ -3,7 +3,7 @@ and Music Assistant, and a real MQTT broker. As on Home Assistant's computer, al
 them share one network, here one without a way out, and have an address each.
 
     docker build -t ledfx-app:test ledfx
-    APP_IMAGE=ledfx-app:test uvx pytest tests
+    APP_IMAGE=ledfx-app:test uv run pytest tests
 """
 
 import base64
@@ -15,6 +15,7 @@ import subprocess
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import TypedDict, cast
 
 import pytest
 
@@ -36,6 +37,30 @@ MUSIC = "172.30.32.30"
 MUSIC_2 = "172.30.32.31"
 NEIGHBOUR = "172.30.32.40"
 IN_THE_NETWORK = ("--network", "container:computer")
+
+
+class Integration(TypedDict):
+    id: str
+    type: str
+    status: str
+    config: dict[str, object]
+
+
+class SoundInput(TypedDict):
+    id: str
+    kind: str
+    name: str
+
+
+class Sound(TypedDict):
+    chosen_id: str | None
+    items: list[SoundInput]
+    state: str
+
+
+class Light(TypedDict):
+    id: str
+    name: str
 
 
 def docker(*arguments: str, given: str | None = None, check: bool = True) -> str:
@@ -111,6 +136,14 @@ def ledfx(method: str, path: str, body: object = None) -> object:
     status, answer = request("127.0.0.1", method, url, host=ELSEWHERE, body=body)
     assert 200 <= status < 300, f"{method} {path}: {status} {answer[:500]}"
     return json.loads(answer) if answer.strip() else None
+
+
+def sound() -> Sound:
+    return cast("Sound", ledfx("GET", "/audio/devices"))
+
+
+def lights() -> list[Light]:
+    return cast("list[Light]", ledfx("GET", "/virtuals"))
 
 
 def put_file(container: str, path: str, content: str) -> None:
@@ -199,7 +232,7 @@ def start_app(
     put_file("supervisor", "/state/port", str(open_port or ""))
     put_file("supervisor", "/state/card", card)
     volumes = ("-v", "app-data:/data", "-v", "app-config:/config")
-    files = {"/data/options.json": given}
+    files: dict[str, object] = {"/data/options.json": given}
     if config is not None:
         files["/config/config.json"] = config
     for path, content in files.items():
@@ -230,15 +263,16 @@ def start_app(
     eventually(lambda: ledfx("GET", "/integrations") is not None, 60)
 
 
-def of_home_assistant() -> list[dict]:
-    return [i for i in ledfx("GET", "/integrations") if i["type"] == "mqtt_hass"]
+def of_home_assistant() -> list[Integration]:
+    every = cast("list[Integration]", ledfx("GET", "/integrations"))
+    return [i for i in every if i["type"] == "mqtt_hass"]
 
 
-def connected() -> list[dict]:
+def connected() -> list[Integration]:
     return [i for i in of_home_assistant() if i["status"] == "connected"]
 
 
-def memory() -> dict:
+def memory() -> dict[str, object]:
     return json.loads(docker("exec", "app", "cat", "/data/set-up.json"))
 
 
@@ -258,10 +292,8 @@ def test_a_new_app_hears_music_assistant_and_shows_up_in_home_assistant(
     assert "homeassistant/switch/ledfxlights/config" in heard
 
     eventually(lambda: memory()["sound_done"])
-    sound = ledfx("GET", "/audio/devices")
-    chosen = [i for i in sound["items"] if i["id"] == sound["chosen_id"]]
-    assert [i["kind"] for i in chosen] == ["sendspin"]
-    eventually(lambda: ledfx("GET", "/audio/devices")["state"] == "running")
+    assert chosen_sound() == ["sendspin"]
+    eventually(lambda: sound()["state"] == "running")
     assert ledfx("GET", "/config?key=check_for_updates") == {"check_for_updates": False}
 
 
@@ -426,17 +458,15 @@ def test_the_next_start_goes_on_after_an_answer_it_could_not_read(
     server = {"server_url": f"ws://{MUSIC}:8927/sendspin", "client_name": "LedFx"}
     start_app(config={"sendspin_servers": {"music-assistant": server}})
     eventually(lambda: memory()["sound_done"])
-    sound = ledfx("GET", "/audio/devices")
-    chosen = [i["kind"] for i in sound["items"] if i["id"] == sound["chosen_id"]]
-    assert chosen == ["sendspin"]
-    assert len(ledfx("GET", "/sendspin-servers")) == 1
+    assert chosen_sound() == ["sendspin"]
+    assert len(cast("list[object]", ledfx("GET", "/sendspin-servers"))) == 1
 
 
 def test_a_server_that_somebody_added_is_not_chosen_for_them(network: None) -> None:
     server = {"server_url": f"ws://{MUSIC}:8927/sendspin", "client_name": "LedFx"}
     start_app(config={"sendspin_servers": {"mine": server}})
     eventually(lambda: memory()["sound_done"])
-    assert ledfx("GET", "/audio/devices")["chosen_id"] is None
+    assert sound()["chosen_id"] is None
 
 
 def start_sound(source: str) -> None:
@@ -456,24 +486,23 @@ def start_sound(source: str) -> None:
 def run_an_effect_that_hears_sound() -> None:
     strip = {"type": "dummy", "config": {"name": "Strip", "pixel_count": 30}}
     ledfx("POST", "/devices", strip)
-    [light] = ledfx("GET", "/virtuals")
-    effect = {"type": "energy", "config": {}}
-    ledfx("PUT", f"/virtuals/{light['id']}/effect", effect)
+    [light] = lights()
+    ledfx("PUT", f"/virtuals/{light['id']}/effect", {"type": "energy", "config": {}})
 
 
 def chosen_sound() -> list[str]:
-    sound = ledfx("GET", "/audio/devices")
-    return [i["kind"] for i in sound["items"] if i["id"] == sound["chosen_id"]]
+    now = sound()
+    return [i["kind"] for i in now["items"] if i["id"] == now["chosen_id"]]
 
 
 def test_it_hears_the_sound_card_of_home_assistant(network: None) -> None:
     start_sound("sine")  # a tone
     start_app()
-    inputs = ledfx("GET", "/audio/devices")["items"]
+    inputs = sound()["items"]
     [default] = [i for i in inputs if i["kind"] == "system" and i["name"] == "default"]
     ledfx("PATCH", "/config", {"audio": {"audio_device_id": default["id"]}})
     run_an_effect_that_hears_sound()
-    eventually(lambda: ledfx("GET", "/audio/devices")["state"] == "running")
+    eventually(lambda: sound()["state"] == "running")
 
 
 def test_music_assistant_can_come_after_an_effect_that_hears_sound(
@@ -510,8 +539,8 @@ def test_a_sound_card_that_plays_only_later_stays(network: None) -> None:
     """LedFx is still opening it, or the music pauses, while the app looks."""
 
     def mute(off_or_on: str) -> None:
-        sound = ("pactl", "-s", "unix:/run/audio/pulse.sock")
-        docker("exec", "sound", *sound, "set-source-mute", "sine_input", off_or_on)
+        pactl = ("pactl", "-s", "unix:/run/audio/pulse.sock")
+        docker("exec", "sound", *pactl, "set-source-mute", "sine_input", off_or_on)
 
     start_sound("sine")
     start_app()
@@ -520,7 +549,7 @@ def test_a_sound_card_that_plays_only_later_stays(network: None) -> None:
     mute("1")
     start_python("music", "stand_in_music_assistant.py", MUSIC, "Music Assistant")
     start_app()
-    eventually(lambda: ledfx("GET", "/audio/devices")["state"] == "silent")
+    eventually(lambda: sound()["state"] == "silent")
     time.sleep(6)  # the app has found Music Assistant
     mute("0")
     eventually(lambda: memory()["sound_done"], 30)
@@ -532,15 +561,15 @@ def test_settings_from_another_ledfx_can_be_imported_on_the_page(network: None) 
     start_app()
     config = json.loads((HERE / "old-config.json").read_text())
     ledfx("POST", "/config/import", config)
-    eventually(lambda: [v["name"] for v in ledfx("GET", "/virtuals")] == ["Desk"])
+    eventually(lambda: [light["name"] for light in lights()] == ["Desk"])
 
 
 def test_the_settings_of_an_older_app_work_when_copied(network: None) -> None:
     config = json.loads((HERE / "old-config.json").read_text())
     start_broker("first")
     start_app(config=config)
-    lights = {light["name"] for light in ledfx("GET", "/virtuals")}
-    assert {virtual["config"]["name"] for virtual in config["virtuals"]} <= lights
+    names = {light["name"] for light in lights()}
+    assert {virtual["config"]["name"] for virtual in config["virtuals"]} <= names
     eventually(lambda: memory()["mqtt_done"])
     # It has a connection to Home Assistant already: that one stays.
     assert [i["config"]["ip_address"] for i in of_home_assistant()] == ["192.0.2.8"]

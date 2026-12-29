@@ -41,6 +41,7 @@ async def main(address: str, name: str) -> None:
     client_id = await came.get()
     await server.approve_unpaired(client_id)
     client = server.get_client(client_id)
+    assert client
     print("connected:", client.name, flush=True)
     stream = client.group.start_stream()
     sent = 0

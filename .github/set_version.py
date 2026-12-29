@@ -17,7 +17,9 @@ def replace_line(file: Path, pattern: str, line: str) -> None:
 def main(app_version: str, ledfx_version: str) -> None:
     for version in (app_version, ledfx_version):
         if not re.fullmatch(r"\d+\.\d+\.\d+(rc\d+)?(\.\d+)?", version):
-            raise SystemExit(f"{version} is not a version like 3.0.0, 3.0.0.1 or 3.0.0rc1")
+            raise SystemExit(
+                f"{version} is not a version like 3.0.0, 3.0.0.1 or 3.0.0rc1"
+            )
     if app_version != ledfx_version and not app_version.startswith(f"{ledfx_version}."):
         raise SystemExit(f"{app_version} has to begin with LedFx's {ledfx_version}")
     replace_line(APP / "config.yaml", r"^version: .*$", f'version: "{app_version}"')

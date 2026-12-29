@@ -1,0 +1,50 @@
+[project]
+name = "ledfx-home-assistant-app"
+version = "0.0.0" # the version people see is in ledfx/config.yaml
+requires-python = "==3.13.*" # the Python of LedFx's image
+
+[dependency-groups]
+dev = [
+    "aiohttp",
+    "aiosendspin",
+    "pyrefly",
+    "pytest",
+    "ruff",
+]
+
+[tool.uv]
+package = false
+exclude-newer = "14 days"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".github"]
+
+[tool.ruff.lint]
+# As in LedFx: ruff's defaults, no f-strings in logging calls, and no blocking call in a
+# coroutine.
+extend-select = [
+    "G004",
+    "ASYNC210", # an HTTP request
+    "ASYNC212",
+    "ASYNC220", # a process
+    "ASYNC221",
+    "ASYNC222",
+    "ASYNC230", # a file
+    "ASYNC240", # os.path and pathlib
+    "ASYNC250", # input()
+    "ASYNC251", # time.sleep()
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ASYNC240"] # nothing waits for a test's own loop
+
+[tool.pyrefly]
+# As in LedFx: complete annotations, and no Any.
+preset = "strict"
+python-platform = "linux"
+project-includes = ["ledfx", ".github", "tests"]
+search-path = ["ledfx", ".github", "tests"]
+
+[tool.pyrefly.errors]
+explicit-any = "error"

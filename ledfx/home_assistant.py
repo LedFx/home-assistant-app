@@ -11,7 +11,7 @@ import sys
 import urllib.request
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any
+from typing import NotRequired, TypedDict, cast
 
 import aiohttp
 
@@ -39,7 +39,63 @@ BETWEEN_SEARCHES_S = float(os.getenv("BETWEEN_SEARCHES_S", "30"))
 # LedFx needs some seconds to open a sound card after a start, and music has pauses.
 SOUND_WITHIN_S = float(os.getenv("SOUND_WITHIN_S", "60"))
 
-Json = dict[str, Any]
+Json = dict[str, object]
+
+
+class Options(TypedDict):
+    """What somebody chose on the app's Configuration tab."""
+
+    lights_in_home_assistant: bool
+    log_level: str
+
+
+class App(TypedDict):
+    """What the Supervisor says of this app."""
+
+    ip_address: str
+    ingress_port: int
+    network: dict[str, int | None]
+    audio_input: NotRequired[str | None]
+
+
+class Broker(TypedDict):
+    """Home Assistant's MQTT broker."""
+
+    host: str
+    port: int | str
+    username: NotRequired[str | None]
+    password: NotRequired[str | None]
+    ssl: NotRequired[bool]
+
+
+# Of LedFx's API, only what this app reads.
+class SoundInput(TypedDict):
+    id: str
+    kind: str
+    name: str
+
+
+class Sound(TypedDict):
+    chosen_id: str | None
+    items: list[SoundInput]
+    state: str
+
+
+class SendspinServer(TypedDict):
+    name: str
+    server_url: str
+
+
+class Search(TypedDict):
+    id: str
+    status: str
+    result: list[SendspinServer] | None
+
+
+class Integration(TypedDict):
+    id: str
+    type: str
+    config: Json
 
 
 class Refused(Exception):
@@ -89,10 +145,11 @@ class Supervisor:
     def __init__(self) -> None:
         # The token over TCP is the old way, for a Supervisor without the socket.
         self._socket = os.getenv("SUPERVISOR_SOCKET", "")
+        self._has_socket = Path(self._socket).is_socket()
         self._token = os.getenv("SUPERVISOR_TOKEN", "")
 
-    async def ask(self, method: str, path: str, body: Json | None = None) -> Json:
-        if Path(self._socket).is_socket():
+    async def ask(self, method: str, path: str, body: Json | None = None) -> object:
+        if self._has_socket:
             session = aiohttp.ClientSession(
                 connector=aiohttp.UnixConnector(self._socket)
             )
@@ -115,7 +172,7 @@ class LedFx:
         self._session = session
         self._address = f"http://127.0.0.1:{port}/api/v2"
 
-    async def ask(self, method: str, path: str, body: Json | None = None) -> Any:
+    async def ask(self, method: str, path: str, body: Json | None = None) -> object:
         async with self._session.request(
             method, self._address + path, json=body
         ) as response:
@@ -135,18 +192,24 @@ class LedFx:
                 except (aiohttp.ClientError, Refused):
                     await asyncio.sleep(0.5)
 
-    async def find_sendspin_servers(self) -> list[Json]:
-        job = await self.ask("POST", "/discovery/sendspin")
+    async def sound(self) -> Sound:
+        return cast("Sound", await self.ask("GET", "/audio/devices"))
+
+    async def integrations(self) -> list[Integration]:
+        return cast("list[Integration]", await self.ask("GET", "/integrations"))
+
+    async def find_sendspin_servers(self) -> list[SendspinServer]:
+        job = cast("Search", await self.ask("POST", "/discovery/sendspin"))
         while job["status"] == "running":
             await asyncio.sleep(0.5)
-            job = await self.ask("GET", f"/jobs/{job['id']}")
+            job = cast("Search", await self.ask("GET", f"/jobs/{job['id']}"))
         return job["result"] or []
 
 
 async def announce_ledfx(supervisor: Supervisor, port: int) -> None:
     """Home Assistant then offers LedFx's integration, if somebody installed it. It
     uses the network of the computer, as this app does."""
-    message = {"service": "ledfx", "config": {"host": "127.0.0.1", "port": port}}
+    message: Json = {"service": "ledfx", "config": {"host": "127.0.0.1", "port": port}}
     await supervisor.ask("POST", "/discovery", message)
 
 
@@ -158,7 +221,7 @@ async def leave_updates_to_home_assistant(ledfx: LedFx, memory: Memory) -> None:
     memory.save()
 
 
-def _somebody_chose(sound: Json, card: str | None) -> bool:
+def _somebody_chose(sound: Sound, card: str | None) -> bool:
     """Whether the input of LedFx is a person's choice. Once an effect wants sound,
     LedFx opens the system's input and keeps it as the choice by itself. card is what
     somebody chose for this app in Home Assistant."""
@@ -173,7 +236,7 @@ async def _somebody_uses(ledfx: LedFx, card: str | None) -> bool:
     """Whether the input of LedFx is a person's choice, or hears a sound soon."""
     end = asyncio.get_running_loop().time() + SOUND_WITHIN_S
     while asyncio.get_running_loop().time() < end:
-        sound = await ledfx.ask("GET", "/audio/devices")
+        sound = await ledfx.sound()
         if _somebody_chose(sound, card):
             return True
         if not sound["chosen_id"]:
@@ -195,7 +258,7 @@ async def listen_to_music_assistant(
         if search:
             await asyncio.sleep(BETWEEN_SEARCHES_S)
         found = await ledfx.find_sendspin_servers()
-        sound = await ledfx.ask("GET", "/audio/devices")
+        sound = await ledfx.sound()
         if _somebody_chose(sound, card):
             break
         if await ledfx.ask("GET", "/sendspin-servers"):
@@ -211,7 +274,10 @@ async def listen_to_music_assistant(
         if found:
             if await _somebody_uses(ledfx, card):
                 break
-            server = {k: found[0][k] for k in ("name", "server_url")}
+            server: Json = {
+                "name": found[0]["name"],
+                "server_url": found[0]["server_url"],
+            }
             await ledfx.ask("POST", "/sendspin-servers", server)
             memory.sound_added = True
             memory.save()
@@ -225,7 +291,7 @@ async def listen_to_music_assistant(
 
 
 async def _choose_the_server(ledfx: LedFx) -> None:
-    sound = await ledfx.ask("GET", "/audio/devices")
+    sound = await ledfx.sound()
     [server_id] = [i["id"] for i in sound["items"] if i["kind"] == "sendspin"]
     await ledfx.ask("PATCH", "/config", {"audio": {"audio_device_id": server_id}})
 
@@ -235,7 +301,7 @@ async def show_the_lights_in_home_assistant(
 ) -> None:
     """Connect LedFx to Home Assistant's broker. LedFx's lights and scenes then
     appear there by themselves."""
-    integrations = await ledfx.ask("GET", "/integrations")
+    integrations = await ledfx.integrations()
     ours = [i for i in integrations if i["id"] == memory.mqtt_id]
     if not wanted:
         if ours:
@@ -245,11 +311,11 @@ async def show_the_lights_in_home_assistant(
         memory.save()
         return
     try:
-        broker = await supervisor.ask("GET", "/services/mqtt")
+        broker = cast("Broker", await supervisor.ask("GET", "/services/mqtt"))
     except Refused as no_broker:
         _LOGGER.info("No MQTT broker from Home Assistant: %s", no_broker)
         return
-    settings = {
+    settings: Json = {
         "ip_address": broker["host"],
         "port": int(broker["port"]),
         "username": broker.get("username") or "",
@@ -259,8 +325,9 @@ async def show_the_lights_in_home_assistant(
     if not memory.mqtt_done:
         # Settings from another LedFx can have the integration already.
         if not any(i.get("type") == "mqtt_hass" for i in integrations):
-            new = {"type": "mqtt_hass", "active": True, "config": settings}
-            memory.mqtt_id = (await ledfx.ask("POST", "/integrations", new))["id"]
+            new: Json = {"type": "mqtt_hass", "active": True, "config": settings}
+            added = cast("Integration", await ledfx.ask("POST", "/integrations", new))
+            memory.mqtt_id = added["id"]
             memory.mqtt_settings = settings
             _LOGGER.warning("LedFx's lights and scenes appear in Home Assistant")
         memory.mqtt_done = True
@@ -281,7 +348,7 @@ async def show_the_lights_in_home_assistant(
 
 
 async def set_up(
-    supervisor: Supervisor, options: Json, port: int, card: str | None
+    supervisor: Supervisor, options: Options, port: int, card: str | None
 ) -> None:
     async with aiohttp.ClientSession() as session:
         ledfx = LedFx(session, port)
@@ -302,10 +369,18 @@ async def set_up(
                 _LOGGER.warning("Not set up: %r", error)
 
 
-async def run() -> int:
-    options = json.loads(OPTIONS_FILE.read_text())
+def write_nginx_config(app: App, ledfx_port: int) -> None:
+    NGINX_CONFIG.write_text(
+        NGINX_TEMPLATE.read_text()
+        .replace("APP_ADDRESS", app["ip_address"])
+        .replace("INGRESS_PORT", str(app["ingress_port"]))
+        .replace("LEDFX_PORT", str(ledfx_port))
+    )
+
+
+async def run(options: Options) -> int:
     supervisor = Supervisor()
-    app = await supervisor.ask("GET", "/addons/self/info")
+    app = cast("App", await supervisor.ask("GET", "/addons/self/info"))
     open_port = app["network"]["8888/tcp"]  # None, or what somebody typed there
     port = open_port or INNER_PORT
     # LedFx's image has a sound server of its own; here it is Home Assistant's.
@@ -324,12 +399,7 @@ async def run() -> int:
         *LOG_OPTIONS[options["log_level"]],
         env=environment,
     )
-    NGINX_CONFIG.write_text(
-        NGINX_TEMPLATE.read_text()
-        .replace("APP_ADDRESS", app["ip_address"])
-        .replace("INGRESS_PORT", str(app["ingress_port"]))
-        .replace("LEDFX_PORT", str(port))
-    )
+    write_nginx_config(app, port)
     nginx = await asyncio.create_subprocess_exec("nginx", "-c", str(NGINX_CONFIG))
     loop = asyncio.get_running_loop()
     for number in (signal.SIGTERM, signal.SIGINT):
@@ -377,4 +447,4 @@ if __name__ == "__main__":
             " Processors > Type), shut the machine down and start it again."
         )
         sys.exit(1)
-    sys.exit(asyncio.run(run()))
+    sys.exit(asyncio.run(run(json.loads(OPTIONS_FILE.read_text()))))

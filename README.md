@@ -29,9 +29,11 @@ one that some show, such as `kvm64`. [What it does and how to use it](ledfx/DOCS
 
 ## Working on it
 
+With [mise](https://mise.jdx.dev) and Docker:
+
 ```shell
-docker build -t ledfx-app:test ledfx
-APP_IMAGE=ledfx-app:test uvx pytest tests
+mise run check  # format, lint, types and workflows
+mise run test
 ```
 
 The tests run the app beside stand-ins for Home Assistant and Music Assistant, with a
