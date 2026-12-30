@@ -1,0 +1,14 @@
+configuration:
+  lights_in_home_assistant:
+    name: Show lights and scenes in Home Assistant
+    description: >-
+      Needs an MQTT broker in Home Assistant, such as the Mosquitto app. LedFx connects
+      to it by itself. Off removes the connection; on again makes a new one.
+  log_level:
+    name: What the log tells
+    description: Choose "debug" only to look for a fault; it slows LedFx down.
+network:
+  8888/tcp: >-
+    Opens LedFx to your home network. Only a phone app, another integration or a
+    script needs this; the usual number is 8888. LedFx has no login: everybody in
+    your network can then use it.

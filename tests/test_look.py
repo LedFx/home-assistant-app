@@ -1,6 +1,10 @@
 """Which LedFx the release workflow brings to Home Assistant, and which it leaves."""
 
+import re
+from pathlib import Path
+
 import pytest
+import set_version
 from look import look, main
 
 
@@ -74,3 +78,30 @@ def test_ledfx_2_is_left_alone_by_the_app_as_it_is(
     # "Run workflow" without a version gives an empty one.
     main(*arguments)
     assert "release=false" in capsys.readouterr().out.splitlines()
+
+
+@pytest.mark.parametrize(
+    ("wanted", "says"),
+    [
+        ("", "app=3.0.1 ledfx=3.0.1 release=true"),
+        ("3.1.0rc3", "app=3.1.0rc3 ledfx=3.1.0rc3 release=true"),
+        ("3.1.0rc1", "3.1.0rc1 would have LedFx 3.1.0rc1, and the app needs 3.1.0rc2"),
+    ],
+)
+def test_a_candidate_is_compared_with_the_beta_and_a_finished_version_with_the_other(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    wanted: str,
+    says: str,
+) -> None:
+    for name, version in (("ledfx", "3.0.0.1"), ("ledfx_beta", "3.1.0rc2")):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "config.yaml").write_text(f'version: "{version}"\n')
+    monkeypatch.setattr(set_version, "APPS", tmp_path)
+    try:
+        main("v3.0.1", wanted)
+        said = " ".join(capsys.readouterr().out.split())
+    except SystemExit as error:
+        said = str(error)
+    assert said == says

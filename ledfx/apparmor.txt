@@ -12,7 +12,7 @@ profile ledfx flags=(attach_disconnected,mediate_deleted) {
   capability setgid,
   capability setuid,
   # The Supervisor puts the repository's id before the name of this profile.
-  signal (send, receive) peer=*_ledfx,
+  signal (send, receive) peer=*_ledfx{,_beta},
   signal (receive) peer=unconfined,
   signal (receive) peer=docker-default,
 

@@ -133,6 +133,20 @@ Pictures that you uploaded to the old LedFx aren't in the export. They are in th
 Phone apps and integrations that used the old app's port 8888 need it here too: see
 **A phone app, or a script** above.
 
+## LedFx and LedFx (beta)
+
+There are two apps. **LedFx** gets finished versions only. **LedFx (beta)** gets the candidates
+before them too, for people who want to try what is new. Let only one of them run, or both send
+to the same lights.
+
+Each has its own settings. To change from one to the other, make a backup of Home Assistant,
+and go on as in **Coming from another LedFx app** above. After the import, restart the new
+app. LedFx's integration then goes on with it, and your lights keep their names. If Home
+Assistant offers a new LedFx before that, leave it.
+
+From a candidate back to the finished version, import the settings that you exported before:
+an older LedFx can't always read those of a newer one.
+
 ## When something is wrong
 
 - **The app doesn't start:** look at its **Log** tab. "Failed to create HTTP server at

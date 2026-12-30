@@ -24,3 +24,7 @@ run = "hk fix --all"
 [tasks.test]
 description = "Build the app, and run it as Home Assistant does"
 run = ["docker build -t ledfx-app:test ledfx", "APP_IMAGE=ledfx-app:test uv run --locked pytest"]
+
+[tasks.beta]
+description = "Copy to LedFx (beta) what both apps have"
+run = "cp -r ledfx/DOCS.md ledfx/apparmor.txt ledfx/icon.png ledfx/logo.png ledfx/translations ledfx_beta/"
