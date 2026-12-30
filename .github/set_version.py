@@ -5,6 +5,8 @@ import sys
 from pathlib import Path
 
 APP = Path(__file__).parent.parent / "ledfx"
+# The paragraph in both READMEs that says so while the app has a candidate of LedFx.
+CANDIDATE_NOTE = r"^\*\*For now it has a candidate of LedFx.*?\n\n"
 
 
 def replace_line(file: Path, pattern: str, line: str) -> None:
@@ -12,6 +14,12 @@ def replace_line(file: Path, pattern: str, line: str) -> None:
     if count != 1:
         raise SystemExit(f"{file.name} has {count} lines like {pattern}")
     file.write_text(text)
+
+
+def take_out(file: Path, pattern: str) -> None:
+    """Without a match nothing changes: an earlier finished version took it out."""
+    text = file.read_text()
+    file.write_text(re.sub(pattern, "", text, flags=re.MULTILINE | re.DOTALL))
 
 
 def main(app_version: str, ledfx_version: str) -> None:
@@ -25,6 +33,11 @@ def main(app_version: str, ledfx_version: str) -> None:
     replace_line(APP / "config.yaml", r"^version: .*$", f'version: "{app_version}"')
     new = f"ARG LEDFX_VERSION={ledfx_version}"
     replace_line(APP / "Dockerfile", r"^ARG LEDFX_VERSION=.*$", new)
+
+    if "rc" not in app_version:
+        take_out(APP / "config.yaml", r"^stage: experimental\n")
+        for readme in (APP / "README.md", APP.parent / "README.md"):
+            take_out(readme, CANDIDATE_NOTE)
 
     changes = APP / "CHANGELOG.md"
     if f"## {app_version}\n" not in changes.read_text():
