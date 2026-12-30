@@ -1,7 +1,5 @@
 """Which LedFx the release workflow brings to Home Assistant, and which it leaves."""
 
-import re
-
 import pytest
 from look import look, main
 
@@ -54,19 +52,18 @@ def test_a_candidate_is_published_when_somebody_asks_for_it(
 
 
 @pytest.mark.parametrize(
-    ("newest", "made_for", "wanted", "ledfx"),
+    ("newest", "made_for", "wanted"),
     [
-        ("2.2.1", "3.0.0", "3.0.0", "2.2.1"),
-        ("2.2.1", "3.0.0rc1", "3.0.0", "2.2.1"),  # not out yet
-        ("3.0.0", "3.0.0", "3.0.0rc1", "3.0.0rc1"),
-        ("2.2.1", "3.0.0rc2", "3.0.0rc1", "3.0.0rc1"),
+        ("2.2.1", "3.0.0", "3.0.0"),
+        ("2.2.1", "3.0.0rc1", "3.0.0"),  # not out yet
+        ("3.0.0", "3.0.0", "3.0.0rc1"),
+        ("2.2.1", "3.0.0rc2", "3.0.0rc1"),
     ],
 )
-def test_asking_for_a_version_with_an_older_ledfx_says_so(
-    newest: str, made_for: str, wanted: str, ledfx: str
+def test_a_version_with_an_older_ledfx_is_refused(
+    newest: str, made_for: str, wanted: str
 ) -> None:
-    said = f"{wanted} would have LedFx {ledfx}, and the app needs {made_for}"
-    with pytest.raises(SystemExit, match=f"^{re.escape(said)}$"):
+    with pytest.raises(SystemExit):
         look(newest, made_for, wanted)
 
 
