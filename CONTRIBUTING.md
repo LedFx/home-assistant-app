@@ -31,5 +31,4 @@ Pull requests go into main through a
 
 A new LedFx comes in by itself, a candidate only when somebody starts it: see
 `.github/workflows/release.yml`. A release pushes its version straight to main, past the
-queue. The first finished version also takes the note about the candidate out of both
-READMEs, and `stage: experimental` out of `ledfx/config.yaml`.
+queue.
