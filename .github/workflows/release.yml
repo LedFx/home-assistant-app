@@ -2,8 +2,8 @@
 # (home-assistant-app.yml there). It takes nothing from that but the time, and looks by
 # itself whether LedFx's newest is newer than the app. In case that signal got lost, it
 # also looks once a day; "Run workflow" does it at once. With a version it publishes the
-# app as it is: its first version, or a change to it (3.0.0.1). A candidate of LedFx
-# (3.0.0rc1) comes only that way, and goes to everybody who has the app.
+# app as it is: a change to it (3.0.0.1). A candidate of LedFx (3.1.0rc1) comes only that
+# way, and goes to LedFx (beta). A finished version goes to both apps, which share the image.
 # Home Assistant offers an update as soon as config.yaml on main has the new version, so
 # that is written last: after the tests, and once the image can be downloaded.
 name: Release
@@ -82,6 +82,7 @@ jobs:
       - run: python3 .github/set_version.py "$APP" "$LEDFX"
       - run: >-
           docker build --provenance=false -t "$IMAGE:$APP-$ARCH"
+          --build-arg LEDFX_VERSION="$LEDFX"
           --build-arg BUILD_VERSION="$APP" --build-arg BUILD_ARCH="$ARCH" ledfx
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: APP_IMAGE="$IMAGE:$APP-$ARCH" uv run --locked pytest

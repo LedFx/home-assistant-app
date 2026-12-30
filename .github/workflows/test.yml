@@ -32,6 +32,9 @@ jobs:
       - uses: frenck/action-app-linter@479f4f053b96ed00a83ce2c7d8f858e22475aa98 # v2.21.3
         with:
           path: ./ledfx
+      - uses: frenck/action-app-linter@479f4f053b96ed00a83ce2c7d8f858e22475aa98 # v2.21.3
+        with:
+          path: ./ledfx_beta
   test:
     strategy:
       matrix:

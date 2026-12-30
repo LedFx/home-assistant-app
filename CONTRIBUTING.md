@@ -17,6 +17,12 @@ What AppArmor refuses the app shows only on Home Assistant OS, in the log of its
 journalctl _TRANSPORT=audit | grep 'apparmor="DENIED"'
 ```
 
+## Two apps
+
+`ledfx` is the app that people have, and `ledfx_beta` gets the candidates. Both use the same
+image, which is built from `ledfx`. Change what they share in `ledfx`, then copy it with
+`mise run beta`: a test looks that it is the same.
+
 ## Checks
 
 `check` runs the [checks that LedFx's repositories share](https://github.com/LedFx/.github#checks),
@@ -29,6 +35,9 @@ Pull requests go into main through a
 
 ## Releases
 
-A new LedFx comes in by itself, a candidate only when somebody starts it: see
-`.github/workflows/release.yml`. A release pushes its version straight to main, past the
-queue.
+A finished LedFx comes in by itself, and goes to both apps. A candidate comes only when
+somebody starts it, and goes to the beta: see `.github/workflows/release.yml`. A release
+pushes its version straight to main, past the queue.
+
+A change to the app alone gets a fourth number, such as 3.0.0.1. Write what it brings into
+`CHANGELOG.md` of each app that gets it, before the release.

@@ -10,11 +10,6 @@ Nanoleaf, LIFX and many others. This app (add-on) runs it in Home Assistant.
 
 ## Install it
 
-**For now it has a candidate of LedFx 3.0.0**, so make a backup of Home Assistant first.
-The finished version comes as an update.
-[Tell us how it goes](https://github.com/LedFx/LedFx/issues/2881), above all on a Raspberry Pi
-or with a sound card.
-
 1. Add this repository to your Home Assistant:
 
    [![Add app repository to My Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FLedFx%2Fhome-assistant-app)
@@ -27,6 +22,9 @@ or with a sound card.
 
 [How to use it](ledfx/DOCS.md), also if you [come from another LedFx
 app](ledfx/DOCS.md#coming-from-another-ledfx-app).
+
+Would you like to try the next LedFx early, and tell us what doesn't work? Then install
+**LedFx (beta)** in its place: [what that means](ledfx_beta/README.md).
 
 ## What it needs
 

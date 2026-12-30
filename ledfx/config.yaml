@@ -10,7 +10,6 @@ image: ghcr.io/ledfx/home-assistant-app
 arch:
   - aarch64
   - amd64
-stage: experimental
 # LedFx puts its lights out and saves before it stops.
 timeout: 30
 # To find lights and Music Assistant, and to send to the lights.
