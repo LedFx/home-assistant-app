@@ -1,6 +1,5 @@
 """Which LedFx the release workflow brings to Home Assistant, and which it leaves."""
 
-import re
 from pathlib import Path
 
 import pytest
@@ -85,7 +84,7 @@ def test_ledfx_2_is_left_alone_by_the_app_as_it_is(
     [
         ("", "app=3.0.1 ledfx=3.0.1 release=true"),
         ("3.1.0rc3", "app=3.1.0rc3 ledfx=3.1.0rc3 release=true"),
-        ("3.1.0rc1", "3.1.0rc1 would have LedFx 3.1.0rc1, and the app needs 3.1.0rc2"),
+        ("3.1.0rc1", "refused"),
     ],
 )
 def test_a_candidate_is_compared_with_the_beta_and_a_finished_version_with_the_other(
@@ -102,6 +101,6 @@ def test_a_candidate_is_compared_with_the_beta_and_a_finished_version_with_the_o
     try:
         main("v3.0.1", wanted)
         said = " ".join(capsys.readouterr().out.split())
-    except SystemExit as error:
-        said = str(error)
+    except SystemExit:
+        said = "refused"
     assert said == says

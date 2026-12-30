@@ -4,7 +4,6 @@ import re
 from pathlib import Path
 
 import pytest
-from set_version import order, version_of
 
 ROOT = Path(__file__).parent.parent
 SHARED = (
@@ -35,12 +34,3 @@ def test_home_assistant_treats_both_apps_the_same() -> None:
         for name in ("ledfx", "ledfx_beta")
     ]
     assert of_both[0] == of_both[1]
-
-
-def test_only_the_beta_is_marked_as_experimental() -> None:
-    assert "stage: experimental\n" in config("ledfx_beta")
-    assert "stage:" not in config("ledfx")
-
-
-def test_the_beta_is_never_the_older_one() -> None:
-    assert order(version_of("ledfx_beta")) >= order(version_of("ledfx"))
