@@ -1,3 +1,9 @@
+## 3.0.0rc2.2
+
+- The app no longer connects LedFx through MQTT by itself. For your lights and scenes in Home Assistant, install [LedFx's integration](https://github.com/LedFx/home-assistant-integration): it needs no broker, and can do more.
+- If LedFx is connected through MQTT already, nothing changes. MQTT is still there as an option.
+- LedFx itself is the same as in 3.0.0rc2.
+
 ## 3.0.0rc2.1
 
 - If you reinstall the app and keep its settings, it no longer connects MQTT again. Before, your lights could show up twice.

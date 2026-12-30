@@ -5,6 +5,7 @@
 1. Start the app and open **LedFx** in the sidebar.
 2. LedFx lists the lights that it finds in your network. Add yours.
 3. Play some music, and give a light an effect.
+4. For your lights and scenes in Home Assistant, install LedFx's integration: see below.
 
 ## Sound
 
@@ -24,10 +25,8 @@ LedFx's **Audio** page.
 
 ## Lights and scenes in Home Assistant
 
-There are two ways. LedFx connects itself in both: you type no address and no password.
-
-**With LedFx's own integration.** It needs Home Assistant 2026.11 or newer, and no broker. It
-ends the connection through MQTT, so that no light is there twice.
+Install LedFx's integration. It needs Home Assistant 2026.11 or newer, and no MQTT broker. You
+type no address and no password.
 
 1. Open [the integration](https://github.com/LedFx/home-assistant-integration) in the
    Marketplace of your Home Assistant:
@@ -42,20 +41,30 @@ ends the connection through MQTT, so that no light is there twice.
 If you closed the setup, open **Settings > Devices & services**, select **Add integration**
 and choose **LedFx**.
 
-**With MQTT.** Install an MQTT broker, such as the **Mosquitto broker** app, and set up Home
-Assistant's **MQTT** integration. Restart LedFx. Its lights and scenes then appear in Home
-Assistant.
-
-To go back from the integration to MQTT, delete **LedFx** under **Settings > Devices &
-services**. Then get a new connection as below.
-
-Before you uninstall this app, delete **LedFx** under **Settings > Devices & services**, or
-with MQTT turn **Show lights and scenes in Home Assistant** off and restart the app. Its
+Before you uninstall this app, delete **LedFx** under **Settings > Devices & services**. Its
 lights stay in Home Assistant otherwise.
 
-If you change or delete the connection on LedFx's page, this app leaves it as you made
-it. To get a new one, turn **Show lights and scenes in Home Assistant** off, restart the
-app, turn it on and restart it again.
+### Through MQTT instead
+
+**Most people don't need this.** It is for a Home Assistant older than 2026.11, or if you want
+MQTT anyway. It shows less than the integration: no gradients, playlists or song, for example.
+**Use one of the two, not both**, or each light is there twice.
+
+1. Install an MQTT broker, such as the **Mosquitto broker** app, and set up Home Assistant's
+   **MQTT** integration.
+2. If you have LedFx's integration, delete **LedFx** under **Settings > Devices & services**.
+3. On this app's **Configuration** tab, turn on **Show unused optional configuration options**,
+   then **Connect through MQTT, without LedFx's integration**. Save, and restart the app.
+
+LedFx gets the address and the password from Home Assistant.
+
+- **Up to 3.0.0rc2.1 the app did this by itself** if there was a broker. If you have such a
+  connection, it stays. To change to the integration, just install it: its setup ends the
+  connection through MQTT.
+- **If you change or delete the connection on LedFx's page,** this app leaves it as you made
+  it. To get a new one, turn the option off, restart the app, turn it on and restart it again.
+- **Before you uninstall this app,** turn the option off and restart the app, or its lights stay
+  in Home Assistant.
 
 ## Who gets in
 
@@ -68,7 +77,8 @@ network, as Music Assistant does, can reach LedFx too.
 
 ## Options
 
-- **Show lights and scenes in Home Assistant**: see above.
+- **Connect through MQTT, without LedFx's integration**: see
+  [above](#through-mqtt-instead). Most people leave it alone.
 - **What the log tells**: "debug" only to look for a fault.
 
 ## A phone app, or a script
@@ -112,9 +122,9 @@ Then:
 3. On LedFx's page, open **Settings** and import the file. Or stop this app, put the
    file into its folder as `config.json`, and start it.
 4. Look at your lights, and at the sound on the **Audio** page.
-5. The old settings can have a connection to Home Assistant of their own, and that one
-   stays. If it doesn't work, delete it on LedFx's **Settings** page, under
-   **Integrations**. Then turn **Show lights and scenes in Home Assistant** off and on again as above.
+5. The old settings can have a connection to Home Assistant through MQTT, and that one stays.
+   If you install LedFx's integration, its setup ends it. You can also delete it on LedFx's
+   **Settings** page, under **Integrations**.
 6. Uninstall the old app when all is well.
 
 Pictures that you uploaded to the old LedFx aren't in the export. They are in the
@@ -134,6 +144,10 @@ Phone apps and integrations that used the old app's port 8888 need it here too: 
   again: a restart from Home Assistant isn't enough. Without a virtual machine, the
   computer is too old for LedFx.
 - **No lights are found:** they have to be in the same network as Home Assistant.
+- **LedFx's lights aren't in Home Assistant:** install
+  [LedFx's integration](#lights-and-scenes-in-home-assistant).
+- **Each light is in Home Assistant twice:** LedFx is connected through MQTT too. Open
+  **Settings**, then **Repairs**, and choose what to keep.
 - **The effects don't move with the music:** look at what LedFx hears on its **Audio**
   page.
 

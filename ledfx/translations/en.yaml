@@ -1,9 +1,10 @@
 configuration:
   lights_in_home_assistant:
-    name: Show lights and scenes in Home Assistant
+    name: Connect through MQTT, without LedFx's integration
     description: >-
-      Needs an MQTT broker in Home Assistant, such as the Mosquitto app. LedFx connects
-      to it by itself. Off removes the connection; on again makes a new one.
+      Most people don't need this: LedFx's integration shows the lights and scenes in
+      Home Assistant without it, and can do more. With both, each light is there twice.
+      On needs an MQTT broker, such as the Mosquitto app. Off removes the connection.
   log_level:
     name: What the log tells
     description: Choose "debug" only to look for a fault; it slows LedFx down.
