@@ -1,3 +1,9 @@
+## 3.0.0rc2
+
+- The second candidate for LedFx 3.0.0: [what is new since the first](https://github.com/LedFx/LedFx/releases/tag/v3.0.0rc2)
+- If you install Music Assistant after LedFx, a restart of this app now finds it. That didn't work once a light had shown an effect that follows the music.
+- A sound card that you use stays: for a minute after the start the app listens to it, before it looks for Music Assistant.
+
 ## 3.0.0rc1
 
 - The first version, with the first candidate for LedFx 3.0.0: [what is new in LedFx, and what to try](https://github.com/LedFx/LedFx/releases/tag/v3.0.0rc1)

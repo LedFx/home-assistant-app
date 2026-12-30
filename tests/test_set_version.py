@@ -44,12 +44,13 @@ def test_a_version_goes_into_the_app(app: Path, of_app: str, of_ledfx: str) -> N
 
 
 def test_the_finished_version_comes_above_its_candidate(app: Path) -> None:
-    set_version.main("3.0.0rc1", "3.0.0rc1")
-    set_version.main("3.0.0", "3.0.0")
+    # Versions far ahead: the real list of changes grows with every release.
+    set_version.main("99.0.0rc1", "99.0.0rc1")
+    set_version.main("99.0.0", "99.0.0")
     headings = re.findall(
         r"^## (.+)$", (app / "CHANGELOG.md").read_text(), re.MULTILINE
     )
-    assert headings[:2] == ["3.0.0", "3.0.0rc1"]
+    assert headings[:2] == ["99.0.0", "99.0.0rc1"]
 
 
 @pytest.mark.parametrize(
