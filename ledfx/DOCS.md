@@ -66,9 +66,6 @@ the client certificates that you can require there. From your network there is n
 way in, unless you open the port below. On the same computer, other apps that use its
 network, as Music Assistant does, can reach LedFx too.
 
-We tried this with Home Assistant's own HTTPS and required client certificates. Link itself
-needs a subscription, and we haven't tried that.
-
 ## Options
 
 - **Show lights and scenes in Home Assistant**: see above.
@@ -138,4 +135,9 @@ Phone apps and integrations that used the old app's port 8888 need it here too: 
 - **The effects don't move with the music:** look at what LedFx hears on its **Audio**
   page.
 
-Tell us about faults at [LedFx's issues](https://github.com/LedFx/LedFx/issues).
+**To tell us about a fault,** open **Settings > About** on LedFx's page. **File for a report**
+makes a file with the log and your settings, without passwords and keys. Look through it, then
+press **Report a problem** and add it. If LedFx doesn't start, open
+[an issue](https://github.com/LedFx/LedFx/issues/new?template=bug_report.yml) and add what the
+app's **Log** tab says. Nothing is taken out of that text, so remove names, addresses and
+passwords first.
