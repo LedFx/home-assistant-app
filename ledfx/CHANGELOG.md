@@ -1,3 +1,8 @@
+## 3.0.0rc2.1
+
+- If you reinstall the app and keep its settings, it no longer connects MQTT again. Before, your lights could show up twice.
+- LedFx itself is the same as in 3.0.0rc2.
+
 ## 3.0.0rc2
 
 - The second candidate for LedFx 3.0.0: [what is new since the first](https://github.com/LedFx/LedFx/releases/tag/v3.0.0rc2)
