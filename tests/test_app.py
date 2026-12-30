@@ -223,10 +223,11 @@ def start_app(
     **options: object,
 ) -> None:
     given = {
-        "lights_in_home_assistant": True,
+        "lights_in_home_assistant": True,  # None is what nobody chose
         "log_level": "info",
         **options,
     }
+    given = {name: value for name, value in given.items() if value is not None}
     docker("stop", "-t", "30", "app", check=False)  # as Home Assistant does
     docker("rm", "-f", "-v", "app", check=False)
     put_file("supervisor", "/state/port", str(open_port or ""))
@@ -389,6 +390,27 @@ def test_it_ends_when_nobody_can_see_its_page(network: None) -> None:
     docker("exec", "app", "sh", "-c", "kill $(cat /tmp/nginx.pid)")
     state = ("inspect", "app", "-f", "{{.State.Status}} {{.State.ExitCode}}")
     eventually(lambda: docker(*state).strip() == "exited 1", 30)
+
+
+def test_a_new_app_leaves_mqtt_alone_until_somebody_wants_it(network: None) -> None:
+    start_python("music", "stand_in_music_assistant.py", MUSIC, "Music Assistant")
+    start_broker("first")
+    start_app(lights_in_home_assistant=None)
+    eventually(lambda: memory()["sound_done"])  # comes after MQTT
+    assert of_home_assistant() == []
+    start_app(lights_in_home_assistant=True)
+    eventually(connected)
+
+
+def test_a_connection_from_before_stays_if_nobody_chose(network: None) -> None:
+    """Up to 3.0.0rc2.1 the app connected by itself."""
+    start_broker("first")
+    start_app()
+    [ours] = eventually(connected)
+    eventually(lambda: memory()["mqtt_done"])
+    start_broker("second")
+    start_app(lights_in_home_assistant=None)
+    assert [i["id"] for i in eventually(connected)] == [ours["id"]]
 
 
 def test_a_new_password_of_the_broker_arrives(network: None) -> None:

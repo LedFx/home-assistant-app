@@ -48,7 +48,7 @@ Json = dict[str, object]
 class Options(TypedDict):
     """What somebody chose on the app's Configuration tab."""
 
-    lights_in_home_assistant: bool
+    lights_in_home_assistant: NotRequired[bool]  # through MQTT
     log_level: str
 
 
@@ -312,13 +312,18 @@ async def _choose_the_server(ledfx: LedFx) -> None:
 
 
 async def show_the_lights_in_home_assistant(
-    supervisor: Supervisor, ledfx: LedFx, memory: Memory, wanted: bool
+    supervisor: Supervisor, ledfx: LedFx, memory: Memory, wanted: bool | None
 ) -> None:
-    """Connect LedFx to Home Assistant's broker. LedFx's lights and scenes then
-    appear there by themselves."""
+    """Connect LedFx to Home Assistant's broker, if somebody wants that. LedFx's
+    integration needs none, and with both each light is there twice.
+
+    None is what nobody chose. Up to 3.0.0rc2.1 the app connected then, and who has
+    that connection keeps it."""
+    if wanted is None and not memory.mqtt_done:
+        return
     integrations = await ledfx.integrations()
     ours = [i for i in integrations if i["id"] == memory.mqtt_id]
-    if not wanted:
+    if wanted is False:
         if ours:
             await ledfx.ask("DELETE", f"/integrations/{memory.mqtt_id}")
         memory.mqtt_done = False
@@ -373,7 +378,7 @@ async def set_up(
             announce_ledfx(supervisor, port),
             leave_updates_to_home_assistant(ledfx, memory),
             show_the_lights_in_home_assistant(
-                supervisor, ledfx, memory, options["lights_in_home_assistant"]
+                supervisor, ledfx, memory, options.get("lights_in_home_assistant")
             ),
             listen_to_music_assistant(ledfx, memory, card),
         ):

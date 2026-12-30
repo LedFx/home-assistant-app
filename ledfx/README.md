@@ -4,7 +4,8 @@ Lights that move with your music: on WLED, Hue, Nanoleaf, LIFX and many others.
 
 - LedFx's page is in Home Assistant's sidebar, at home and away.
 - It hears what Music Assistant plays. You need no sound card.
-- Your lights and scenes appear in Home Assistant.
+- With LedFx's integration, your lights and scenes are in Home Assistant too. You need no MQTT
+  broker.
 
 **For now it has a candidate of LedFx 3.0.0**, so make a backup of Home Assistant first.
 The finished version comes as an update.
