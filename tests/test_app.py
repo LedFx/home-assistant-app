@@ -272,8 +272,11 @@ def connected() -> list[Integration]:
     return [i for i in of_home_assistant() if i["status"] == "connected"]
 
 
+MEMORY = "/config/home-assistant-app.json"
+
+
 def memory() -> dict[str, object]:
-    return json.loads(docker("exec", "app", "cat", "/data/set-up.json"))
+    return json.loads(docker("exec", "app", "cat", MEMORY))
 
 
 def test_a_new_app_hears_music_assistant_and_shows_up_in_home_assistant(
@@ -426,6 +429,44 @@ def test_off_and_on_again_makes_a_new_connection(network: None) -> None:
     start_app()
     [second] = eventually(connected)
     assert second["id"] != first["id"]
+
+
+def test_a_new_installation_with_the_old_settings_connects_nothing_again(
+    network: None,
+) -> None:
+    """Home Assistant keeps LedFx's settings then, unless somebody says otherwise. Its
+    integration, or a person, has deleted the connection through MQTT before."""
+    start_broker("first")
+    start_app()
+    [ours] = eventually(connected)
+    ledfx("DELETE", f"/integrations/{ours['id']}")
+    docker("stop", "-t", "30", "app")
+    docker("rm", "-v", "app")
+    docker("volume", "rm", "app-data")
+    start_app()
+    time.sleep(5)
+    assert of_home_assistant() == []
+
+
+def test_an_update_keeps_what_an_older_app_remembered(network: None) -> None:
+    """Up to 3.0.0rc2 it was in the folder that goes with the app. A field that this
+    app doesn't know can come from a newer one."""
+    start_broker("first")
+    start_app()
+    [ours] = eventually(connected)
+    eventually(lambda: memory()["mqtt_done"])
+    ledfx("DELETE", f"/integrations/{ours['id']}")
+    old = json.dumps({**memory(), "from_a_newer_app": True})
+    put_file("app", "/data/set-up.json", old)
+    docker("exec", "app", "rm", MEMORY)
+    start_app()
+    eventually(lambda: "from_a_newer_app" not in memory())
+    time.sleep(5)
+    assert of_home_assistant() == []
+    assert memory()["mqtt_done"]
+    rights = docker("exec", "app", "stat", "-c", "%a", MEMORY)
+    assert rights.strip() == "600"  # the broker's password is in it
+    assert docker("exec", "app", "ls", "/data").split() == ["options.json"]
 
 
 def test_it_goes_on_without_a_broker_and_takes_one_that_comes_later(

@@ -9,7 +9,7 @@ import platform
 import signal
 import sys
 import urllib.request
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
 from typing import NotRequired, TypedDict, cast
 
@@ -19,7 +19,10 @@ _LOGGER = logging.getLogger("home_assistant")
 
 SETTINGS_FOLDER = Path("/config")
 OPTIONS_FILE = Path("/data/options.json")
-MEMORY_FILE = Path("/data/set-up.json")
+# Beside LedFx's settings: Home Assistant keeps both when somebody uninstalls the app, and
+# /data goes with it. What was set up is then not set up again.
+MEMORY_FILE = SETTINGS_FOLDER / "home-assistant-app.json"
+OLD_MEMORY_FILE = Path("/data/set-up.json")  # up to 3.0.0rc2
 
 NGINX_TEMPLATE = Path("/app/nginx.conf")
 NGINX_CONFIG = Path("/tmp/nginx.conf")
@@ -128,15 +131,27 @@ class Memory:
 
     @classmethod
     def load(cls) -> "Memory":
-        if not MEMORY_FILE.exists():
+        file = MEMORY_FILE if MEMORY_FILE.exists() else OLD_MEMORY_FILE
+        if not file.exists():
             return cls()
-        return cls(**json.loads(MEMORY_FILE.read_text()))
+        try:
+            stored = cast("Json", json.loads(file.read_text()))
+            # The file can be from a newer app, and have more in it.
+            known = {f.name: stored[f.name] for f in fields(cls) if f.name in stored}
+        except (TypeError, ValueError) as error:
+            _LOGGER.warning("%s can't be read: %r", file, error)
+            return cls()
+        memory = replace(cls(), **known)
+        if file == OLD_MEMORY_FILE:
+            memory.save()
+        return memory
 
     def save(self) -> None:
         new = MEMORY_FILE.with_suffix(".new")
         new.touch(mode=0o600)
         new.write_text(json.dumps(asdict(self)))
         new.replace(MEMORY_FILE)
+        OLD_MEMORY_FILE.unlink(missing_ok=True)
 
 
 class Supervisor:

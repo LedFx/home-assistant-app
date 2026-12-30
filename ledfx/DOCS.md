@@ -90,7 +90,9 @@ LedFx through it.** To close it again, empty the field and restart the app.
 ## Settings and backups
 
 LedFx keeps its settings in this app's own folder: `app_configs/…_ledfx`, which you see
-with the Samba or the Terminal app. Home Assistant's backups have it.
+with the Samba or the Terminal app. Home Assistant's backups have it. If you uninstall the app,
+Home Assistant keeps the folder unless you choose to delete it, and a new installation goes on
+with it.
 
 **That folder holds passwords and keys**, such as those of the MQTT broker and of a Hue
 bridge. Don't share it, or a backup, with others.
