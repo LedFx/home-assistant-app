@@ -17,6 +17,8 @@ from typing import NotRequired, TypedDict, cast
 import aiohttp
 
 _LOGGER = logging.getLogger("home_assistant")
+# What this app did shows at every log level that people can choose.
+_LOGGER.setLevel(logging.INFO)
 
 SETTINGS_FOLDER = Path("/config")
 # LedFx's image has this user. LedFx and nginx run as it, without root's rights. Only this
@@ -304,7 +306,7 @@ async def listen_to_music_assistant(
             memory.sound_added = True
             memory.save()
             await _choose_the_server(ledfx)
-            _LOGGER.warning("LedFx listens to %s", found[0]["name"])
+            _LOGGER.info("LedFx listens to %s", found[0]["name"])
             break
     else:
         return  # The next start looks again.
@@ -356,7 +358,7 @@ async def show_the_lights_in_home_assistant(
             added = cast("Integration", await ledfx.ask("POST", "/integrations", new))
             memory.mqtt_id = added["id"]
             memory.mqtt_settings = settings
-            _LOGGER.warning("LedFx's lights and scenes appear in Home Assistant")
+            _LOGGER.info("LedFx's lights and scenes appear in Home Assistant")
         memory.mqtt_done = True
         memory.save()
         return
@@ -371,7 +373,7 @@ async def show_the_lights_in_home_assistant(
     await ledfx.ask("PATCH", path, {"config": settings})
     memory.mqtt_settings = settings
     memory.save()
-    _LOGGER.warning("LedFx has the new settings of Home Assistant's MQTT broker")
+    _LOGGER.info("LedFx has the new settings of Home Assistant's MQTT broker")
 
 
 async def set_up(
