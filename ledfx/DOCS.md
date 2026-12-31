@@ -164,7 +164,7 @@ If phone apps or integrations used the old app's port 8888, open it here too: se
 - **The effects don't move with the music:** check what LedFx hears on its **Audio**
   page.
 
-**To report a problem,** open **Settings > About** on LedFx's page. **File for a report** makes a
+**To report a problem,** open **Settings > About** on LedFx's page. **Report file** makes a
 file with the log and your settings, without passwords and keys. Look through it, then press
 **Report a problem** and add the file. If LedFx doesn't start, open
 [an issue](https://github.com/LedFx/LedFx/issues/new?template=bug_report.yml) and add what the
