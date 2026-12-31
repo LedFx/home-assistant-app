@@ -1,3 +1,10 @@
+## 3.0.0rc3
+
+- The third candidate for LedFx 3.0.0: [what is new since the second](https://github.com/LedFx/LedFx/releases/tag/v3.0.0rc3)
+- LedFx now runs without the rights of an administrator inside the app, and the app can open fewer files. Your settings stay as they are.
+- The app's image is signed, so that anybody can check where it comes from.
+- What the app did, such as connecting to Music Assistant, is no longer a warning in the log.
+
 ## 3.0.0rc2.2
 
 - The app no longer connects LedFx through MQTT by itself. For your lights and scenes in Home Assistant, install [LedFx's integration](https://github.com/LedFx/home-assistant-integration): it needs no broker, and can do more.
