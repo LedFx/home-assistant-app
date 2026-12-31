@@ -6,7 +6,7 @@ configuration:
       Home Assistant without it, and can do more. If you use both, each light appears twice.
       This needs an MQTT broker, such as the Mosquitto app. Switching it off removes the connection.
   log_level:
-    name: What the log tells
+    name: Log level
     description: Only choose "debug" to track down a problem, because it slows LedFx down.
 network:
   8888/tcp: >-

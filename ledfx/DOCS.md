@@ -79,7 +79,7 @@ Music Assistant, can reach LedFx too.
 
 - **Connect through MQTT, without LedFx's integration**: see
   [above](#through-mqtt-instead). Most people don't need it.
-- **What the log tells**: only choose "debug" to track down a problem.
+- **Log level**: only choose "debug" to track down a problem.
 
 ## A phone app, or a script
 
