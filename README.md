@@ -1,18 +1,19 @@
 # LedFx for Home Assistant
 
-[LedFx](https://github.com/LedFx/LedFx) lets your LED lights move with your music: WLED, Hue,
+[LedFx](https://github.com/LedFx/LedFx) makes your LED lights move with your music: WLED, Hue,
 Nanoleaf, LIFX and many others. This app (add-on) runs it in Home Assistant.
 
 - LedFx's page is in Home Assistant's sidebar, at home and away.
-- It hears what Music Assistant plays. You need no sound card.
-- With LedFx's integration, your lights and scenes are in Home Assistant too. You need no MQTT
-  broker.
+- LedFx hears what Music Assistant plays. You don't need a sound card.
+- With LedFx's integration, your lights and scenes are in Home Assistant too. You don't need an
+  MQTT broker.
 
 ## Install it
 
-**For now it has a candidate of LedFx 3.0.0**, so make a backup of Home Assistant first.
-The finished version comes as an update.
-[Tell us how it goes](https://github.com/LedFx/LedFx/issues/2881), above all on a Raspberry Pi
+**For now, this app contains a release candidate of LedFx 3.0.0**, so back up Home Assistant
+first.
+The finished version will arrive as an update.
+[Tell us how it goes](https://github.com/LedFx/LedFx/issues/2881), especially on a Raspberry Pi
 or with a sound card.
 
 1. Add this repository to your Home Assistant:
@@ -21,25 +22,25 @@ or with a sound card.
 
    Or open **Settings > Apps > App store**, choose **Repositories** in the menu at the top
    right, and add `https://github.com/LedFx/home-assistant-app`.
-2. Install **LedFx**, start it, and turn on **Show in sidebar**.
+2. Install **LedFx**, start it, and switch on **Show in sidebar**.
 3. For your lights and scenes in Home Assistant, install
    [LedFx's integration](ledfx/DOCS.md#lights-and-scenes-in-home-assistant) too.
 
-[How to use it](ledfx/DOCS.md), also if you [come from another LedFx
-app](ledfx/DOCS.md#coming-from-another-ledfx-app).
+[How to use it](ledfx/DOCS.md), and how to
+[move from another LedFx app](ledfx/DOCS.md#coming-from-another-ledfx-app).
 
 ## What it needs
 
 - Home Assistant OS on a 64-bit computer: Intel, AMD or ARM, such as a Raspberry Pi 4 or 5.
 - About 250 MB of memory.
 - In a virtual machine on Intel or AMD, the processor type `host` (in Proxmox: **Hardware >
-  Processors > Type**). LedFx doesn't start on the old one that some show, such as `kvm64`.
+  Processors > Type**). LedFx doesn't start on the older type that some use, such as `kvm64`.
 
 ## Help
 
-Something is wrong? See [what helps, and where to tell us](ledfx/DOCS.md#when-something-is-wrong).
-To work on the app, read [CONTRIBUTING.md](CONTRIBUTING.md).
+If something is wrong, see
+[what helps, and where to report it](ledfx/DOCS.md#when-something-is-wrong). To work on the app, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Licence
+## License
 
-[GNU General Public License, version 3](LICENSE), as LedFx itself.
+[GNU General Public License, version 3](LICENSE), like LedFx itself.

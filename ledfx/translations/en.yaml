@@ -2,14 +2,14 @@ configuration:
   lights_in_home_assistant:
     name: Connect through MQTT, without LedFx's integration
     description: >-
-      Most people don't need this: LedFx's integration shows the lights and scenes in
-      Home Assistant without it, and can do more. With both, each light is there twice.
-      On needs an MQTT broker, such as the Mosquitto app. Off removes the connection.
+      Most people don't need this: LedFx's integration shows your lights and scenes in
+      Home Assistant without it, and can do more. If you use both, each light appears twice.
+      This needs an MQTT broker, such as the Mosquitto app. Switching it off removes the connection.
   log_level:
     name: What the log tells
-    description: Choose "debug" only to look for a fault; it slows LedFx down.
+    description: Only choose "debug" to track down a problem, because it slows LedFx down.
 network:
   8888/tcp: >-
-    Opens LedFx to your home network. Only a phone app, another integration or a
-    script needs this; the usual number is 8888. LedFx has no login: everybody in
-    your network can then use it.
+    Opens LedFx to your home network. You only need this for a phone app, another
+    integration or a script. The usual number is 8888. LedFx has no login, so everybody
+    on your network can then use it.
