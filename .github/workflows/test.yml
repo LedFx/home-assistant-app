@@ -47,6 +47,9 @@ jobs:
       - run: docker build -t ledfx-app:test ${EDGE:+--build-arg LEDFX_VERSION=edge} ledfx
         env:
           EDGE: ${{ inputs.nightly && '1' || '' }}
+      # Under a name such as the Supervisor gives it.
+      - run: sed 's/^profile ledfx /profile ci_ledfx /' ledfx/apparmor.txt | sudo apparmor_parser -r
       - run: uv run --locked pytest
         env:
           APP_IMAGE: ledfx-app:test
+          APP_APPARMOR: ci_ledfx

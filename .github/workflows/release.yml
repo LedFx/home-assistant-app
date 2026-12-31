@@ -84,7 +84,9 @@ jobs:
           docker build --provenance=false -t "$IMAGE:$APP-$ARCH"
           --build-arg BUILD_VERSION="$APP" --build-arg BUILD_ARCH="$ARCH" ledfx
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - run: APP_IMAGE="$IMAGE:$APP-$ARCH" uv run --locked pytest
+      # Under a name such as the Supervisor gives it.
+      - run: sed 's/^profile ledfx /profile ci_ledfx /' ledfx/apparmor.txt | sudo apparmor_parser -r
+      - run: APP_IMAGE="$IMAGE:$APP-$ARCH" APP_APPARMOR=ci_ledfx uv run --locked pytest
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -97,7 +99,9 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read # the new version is written with the app's token, below
-      packages: write # joins the images of both architectures
+      packages: write # joins the images of both architectures, and adds the signature
+      id-token: write # signs the image as this workflow
+      attestations: write
     env:
       APP: ${{ needs.look.outputs.app }}
       LEDFX: ${{ needs.look.outputs.ledfx }}
@@ -121,9 +125,23 @@ jobs:
           client-id: ${{ secrets.AUTOMATION_APP_CLIENT_ID }}
           private-key: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
           permission-contents: write # the new version on main
-      - run: >-
-          docker buildx imagetools create -t "$IMAGE:$APP"
-          "$IMAGE:$APP-amd64" "$IMAGE:$APP-aarch64"
+      # It gets its version once it is signed, so that a failure publishes nothing.
+      - id: image
+        run: |
+          docker buildx imagetools create -t "$IMAGE:$APP-all" "$IMAGE:$APP-amd64" "$IMAGE:$APP-aarch64"
+          digest=$(docker buildx imagetools inspect "$IMAGE:$APP-all" --format '{{.Manifest.Digest}}')
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      # Anybody can check that an image is from here:
+      # gh attestation verify oci://ghcr.io/ledfx/home-assistant-app:VERSION -R LedFx/home-assistant-app
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+      - run: docker buildx imagetools create -t "$IMAGE:$APP" "$IMAGE@$DIGEST"
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
       - name: Offer the update
         env:
           GH_TOKEN: ${{ steps.mint.outputs.token }}

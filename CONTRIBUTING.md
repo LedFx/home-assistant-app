@@ -11,7 +11,8 @@ The tests run the app alongside stand-ins for Home Assistant and Music Assistant
 real MQTT broker, on a Docker network that can't reach anything else. To build it with another
 LedFx, add `--build-arg LEDFX_IMAGE=…` and `--build-arg LEDFX_VERSION=…`.
 
-What AppArmor blocks only shows up on Home Assistant OS, in its host's log:
+On GitHub, the tests also use the app's AppArmor profile. On Home Assistant OS, what it blocks is
+in the host's log:
 
 ```shell
 journalctl _TRANSPORT=audit | grep 'apparmor="DENIED"'

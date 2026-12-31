@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import platform
+import pwd
 import signal
 import sys
 import urllib.request
@@ -16,8 +17,13 @@ from typing import NotRequired, TypedDict, cast
 import aiohttp
 
 _LOGGER = logging.getLogger("home_assistant")
+# What this app did shows at every log level that people can choose.
+_LOGGER.setLevel(logging.INFO)
 
 SETTINGS_FOLDER = Path("/config")
+# LedFx's image has this user. LedFx and nginx run as it, without root's rights. Only this
+# program is root: the Supervisor's socket and the options are root's.
+USER = "ledfx"
 OPTIONS_FILE = Path("/data/options.json")
 # Beside LedFx's settings: Home Assistant keeps both when somebody uninstalls the app, and
 # /data goes with it. What was set up is then not set up again.
@@ -148,8 +154,11 @@ class Memory:
 
     def save(self) -> None:
         new = MEMORY_FILE.with_suffix(".new")
-        new.touch(mode=0o600)
-        new.write_text(json.dumps(asdict(self)))
+        new.unlink(missing_ok=True)
+        # The folder is LedFx's: "x" follows no link that is there in place of the file.
+        with new.open("x") as file:
+            os.fchmod(file.fileno(), 0o600)
+            json.dump(asdict(self), file)
         new.replace(MEMORY_FILE)
         OLD_MEMORY_FILE.unlink(missing_ok=True)
 
@@ -297,7 +306,7 @@ async def listen_to_music_assistant(
             memory.sound_added = True
             memory.save()
             await _choose_the_server(ledfx)
-            _LOGGER.warning("LedFx listens to %s", found[0]["name"])
+            _LOGGER.info("LedFx listens to %s", found[0]["name"])
             break
     else:
         return  # The next start looks again.
@@ -349,7 +358,7 @@ async def show_the_lights_in_home_assistant(
             added = cast("Integration", await ledfx.ask("POST", "/integrations", new))
             memory.mqtt_id = added["id"]
             memory.mqtt_settings = settings
-            _LOGGER.warning("LedFx's lights and scenes appear in Home Assistant")
+            _LOGGER.info("LedFx's lights and scenes appear in Home Assistant")
         memory.mqtt_done = True
         memory.save()
         return
@@ -364,7 +373,7 @@ async def show_the_lights_in_home_assistant(
     await ledfx.ask("PATCH", path, {"config": settings})
     memory.mqtt_settings = settings
     memory.save()
-    _LOGGER.warning("LedFx has the new settings of Home Assistant's MQTT broker")
+    _LOGGER.info("LedFx has the new settings of Home Assistant's MQTT broker")
 
 
 async def set_up(
@@ -398,6 +407,15 @@ def write_nginx_config(app: App, ledfx_port: int) -> None:
     )
 
 
+def give_the_settings_to_ledfx() -> None:
+    """They were root's up to 3.0.0rc2.2, and a file that somebody puts there still is."""
+    user = pwd.getpwnam(USER)
+    for folder, _, files in os.walk(SETTINGS_FOLDER):
+        for path in (folder, *(os.path.join(folder, name) for name in files)):
+            if os.lstat(path).st_uid != user.pw_uid:
+                os.lchown(path, user.pw_uid, user.pw_gid)
+
+
 async def run(options: Options) -> int:
     supervisor = Supervisor()
     app = cast("App", await supervisor.ask("GET", "/addons/self/info"))
@@ -410,6 +428,9 @@ async def run(options: Options) -> int:
         if name
         not in ("PULSE_SERVER", "PULSE_COOKIE", "SUPERVISOR_TOKEN", "HASSIO_TOKEN")
     }
+    environment["HOME"] = pwd.getpwnam(USER).pw_dir
+    write_nginx_config(app, port)
+    give_the_settings_to_ledfx()
     process = await asyncio.create_subprocess_exec(
         "ledfx",
         *("--config", str(SETTINGS_FOLDER)),
@@ -418,9 +439,17 @@ async def run(options: Options) -> int:
         "--no-tray",
         *LOG_OPTIONS[options["log_level"]],
         env=environment,
+        user=USER,
+        group=USER,
+        extra_groups=[],
     )
-    write_nginx_config(app, port)
-    nginx = await asyncio.create_subprocess_exec("nginx", "-c", str(NGINX_CONFIG))
+    nginx = await asyncio.create_subprocess_exec(
+        *("nginx", "-e", "stderr", "-c", str(NGINX_CONFIG)),
+        env=environment,
+        user=USER,
+        group=USER,
+        extra_groups=[],
+    )
     loop = asyncio.get_running_loop()
     for number in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(number, process.send_signal, signal.SIGTERM)

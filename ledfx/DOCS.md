@@ -75,6 +75,19 @@ the client certificates that you can require there. There's no other way in from
 unless you open the port below. On the same computer, other apps that use its network, such as
 Music Assistant, can reach LedFx too.
 
+Inside the app, LedFx runs without the rights of an administrator, and AppArmor limits which
+files it can open.
+
+## Privacy
+
+LedFx only sends crash reports if you allow it. It asks on its **Lights** page, and you can
+change your answer under **Settings > Crash reports**. A report says where in the code something
+went wrong, without names, addresses or settings.
+
+This app switches off LedFx's own search for new versions, as Home Assistant tells you about
+updates. [Privacy](https://docs.ledfx.app/en/latest/privacy.html) lists everything that LedFx
+can send.
+
 ## Options
 
 - **Connect through MQTT, without LedFx's integration**: see
@@ -128,7 +141,7 @@ Then:
 6. Uninstall the old app once everything works.
 
 Pictures that you uploaded to the old LedFx aren't in the export. They're in the
-`assets` folder next to its `config.json`: copy that too.
+`assets` folder next to its `config.json`: copy that too, then restart this app.
 
 If phone apps or integrations used the old app's port 8888, open it here too: see
 **A phone app, or a script** above.
