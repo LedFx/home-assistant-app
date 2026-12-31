@@ -1,6 +1,6 @@
 # LedFx's own image, and nginx between Home Assistant and LedFx.
 ARG LEDFX_IMAGE=ghcr.io/ledfx/ledfx
-ARG LEDFX_VERSION=3.0.0rc2
+ARG LEDFX_VERSION=3.0.0rc3
 FROM ${LEDFX_IMAGE}:${LEDFX_VERSION}
 
 # home_assistant.py is root, and starts LedFx and nginx as the user ledfx.
