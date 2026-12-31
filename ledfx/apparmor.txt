@@ -3,12 +3,20 @@
 profile ledfx flags=(attach_disconnected,mediate_deleted) {
   #include <abstractions/base>
 
-  network,
-  # Files that somebody put into the settings folder can belong to another user.
-  capability dac_override,
-  capability fowner,
+  # What LedFx talks to lights with. No raw packets.
+  network inet stream,
+  network inet dgram,
+  network inet6 stream,
+  network inet6 dgram,
+  network netlink raw, # which networks the computer is on
+  network unix stream,
+  network unix dgram,
+
+  # Only home_assistant.py has these. It gives the settings to the user ledfx, starts
+  # LedFx and nginx as that user, and stops them.
   capability chown,
-  # nginx's worker sets its user and group, though both stay root.
+  capability dac_override,
+  capability kill,
   capability setgid,
   capability setuid,
   # The Supervisor puts the repository's id before the name of this profile.
@@ -25,26 +33,27 @@ profile ledfx flags=(attach_disconnected,mediate_deleted) {
   /usr/** rm,
   /lib{,64}/** rm,
   /etc/** r,
-  /var/log/nginx/** rw,
-  /var/lib/nginx/** rwk,
 
   # LedFx's settings, and what this app keeps for itself.
-  /config/ r,
+  /config/ rw,
   /config/** rwkl,
-  /data/ r,
-  /data/** rwkl,
+  /home/ledfx/ r,
+  /home/ledfx/** rwk,
 
-  # Home Assistant's sound and its Supervisor.
+  # Home Assistant's sound.
+  /run/audio/ r,
   /run/audio/** rw,
-  /run/supervisor/** rw,
 
-  /root/** rwk,
+  # The options and the Supervisor are root's: LedFx can't use them.
+  owner /data/ r,
+  owner /data/** rwkl,
+  owner /run/supervisor/** rw,
+
   /tmp/ r,
   /tmp/** rwkm,
   /var/tmp/** rwkm,
   /dev/shm/ r,
   /dev/shm/** rwkm,
-  /run/** r,
   /proc/ r,
   /proc/** r,
   /proc/*/{comm,task/*/comm} rw,

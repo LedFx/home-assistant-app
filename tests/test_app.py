@@ -27,6 +27,8 @@ PROFILE = (HERE.parent / "ledfx" / "apparmor.txt").read_text()
 # What root may do in the app. Docker takes the rest away here, as AppArmor does in
 # Home Assistant.
 RIGHTS = re.findall(r"^  capability (\w+),$", PROFILE, re.MULTILINE)
+# The name of the profile, once the computer has it. CI loads it: see test.yml.
+APPARMOR = os.getenv("APP_APPARMOR", "")
 FOLDER = "/api/hassio_ingress/Xs3VTestToken-1"
 ELSEWHERE = "home.example.org"  # a name that LedFx can't know
 
@@ -239,7 +241,7 @@ def start_app(
     for path, content in files.items():
         docker(
             *("run", "-i", "--rm", "--user", "0", "--network", "none", *volumes),
-            *("--entrypoint", "sh", IMAGE, "-c", f"cat > {path}"),
+            *("--entrypoint", "sh", IMAGE, "-c", f"umask 077; cat > {path}"),
             given=json.dumps(content),
         )
     if over_socket:
@@ -255,6 +257,8 @@ def start_app(
         *("-v", f"{HERE}/sound/asound.conf:/etc/asound.conf:ro"),
     )
     rights = [f"--cap-add={right}" for right in RIGHTS]
+    if APPARMOR:
+        rights.append(f"--security-opt=apparmor={APPARMOR}")
     docker(
         *("run", "-d", "--name", "app", *IN_THE_NETWORK, "--init", *volumes, *way),
         *("--cap-drop=ALL", *rights, *sound),
@@ -641,6 +645,33 @@ def test_it_writes_nothing_that_apparmor_would_refuse(network: None) -> None:
     docker("exec", "app", "python", "/app/home_assistant.py", "--is-healthy")
     changed = [line.split(maxsplit=1)[1] for line in docker("diff", "app").splitlines()]
     assert [path for path in changed if path.startswith(("/usr/local/", "/app/"))] == []
+
+
+OWN_RIGHTS = """
+import os, pathlib, sys
+for name in ("ledfx", "nginx"):
+    pids = [p for p in pathlib.Path("/proc").glob("[0-9]*")
+            if p.joinpath("comm").read_text().strip() == name]
+    assert pids, name
+    for status in (p.joinpath("status").read_text() for p in pids):
+        rows = dict(row.split(":\t", 1) for row in status.splitlines() if ":\t" in row)
+        assert "0" not in rows["Uid"].split(), (name, rows["Uid"])
+        assert int(rows["CapEff"], 16) == 0, (name, rows["CapEff"])
+"""
+READS = "import pathlib, sys; pathlib.Path(sys.argv[1]).read_text()"
+
+
+def test_ledfx_runs_without_the_rights_of_root(network: None) -> None:
+    start_app(config={"virtuals": []})  # a file that root put there
+    docker("exec", "app", "python", "-c", OWN_RIGHTS)
+    strip = {"type": "dummy", "config": {"name": "Strip", "pixel_count": 30}}
+    ledfx("POST", "/devices", strip)
+    folder = docker("exec", "app", "stat", "-c", "%U", "/config", "/config/config.json")
+    assert folder.split() == ["ledfx", "ledfx"]
+    as_ledfx = ("exec", "--user", "ledfx", "app", "python", "-c", READS)
+    docker(*as_ledfx, "/config/config.json")
+    with pytest.raises(AssertionError, match="Permission"):
+        docker(*as_ledfx, "/data/options.json")
 
 
 def test_it_is_healthy_and_stops_in_time(network: None) -> None:

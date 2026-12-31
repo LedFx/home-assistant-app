@@ -3,7 +3,7 @@ ARG LEDFX_IMAGE=ghcr.io/ledfx/ledfx
 ARG LEDFX_VERSION=3.0.0rc2
 FROM ${LEDFX_IMAGE}:${LEDFX_VERSION}
 
-# The settings folder belongs to root in Home Assistant.
+# home_assistant.py is root, and starts LedFx and nginx as the user ledfx.
 USER root
 ENV HOME=/root
 RUN apt-get update \
